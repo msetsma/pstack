@@ -1,0 +1,2 @@
+# Generated trees must match upstream byte for byte, so never rewrite line endings.
+* -text
