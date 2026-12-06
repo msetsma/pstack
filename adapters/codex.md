@@ -6,9 +6,9 @@ pstack skills use Cursor names. In Codex, read this file once per session, then 
 
 | Cursor | Codex |
 | --- | --- |
-| `Task` | Spawn a subagent (`spawn_agent`, then `wait` for its result, then close it). If your session has no subagent tools, do the work inline, one brief at a time, and say so. |
-| `AskQuestion` | `request_user_input` when the session offers it. Otherwise ask in plain text and stop for the answer. |
-| Open a todolist, or copy steps into the todolist tool | `update_plan`. Copy the steps in verbatim and update their status at each phase. |
+| `Task` | `spawn_agent`, then `wait_agent` for its result. Send a follow-up with `followup_task` or `send_message`, stop one with `interrupt_agent`, and see open ones with `list_agents`. If your session has no subagent tools, do the work inline, one brief at a time, and say so. |
+| `AskQuestion` | `request_user_input` or `request_user_input_async` when the session offers one. Otherwise ask in plain text and stop for the answer. |
+| Open a todolist, or copy steps into the todolist tool | `update_plan` when the session offers it. Otherwise keep the list in your reply, with the steps copied in verbatim, and update it at each phase. |
 | Run another pstack skill (`/name` or "the **name** skill") | Read `<pstack>/skills/<name>/SKILL.md` and follow it. When you tell the user to type it, write `$<name>`, such as `$poteto-mode`. |
 | `Grep`, `Glob`, `Read` | Shell: `rg`, `rg --files`, and `sed -n` or `cat`. |
 | Edit and write tools | `apply_patch`. |
@@ -20,7 +20,7 @@ Codex plugins cannot ship custom agents, so pstack's agents run as default subag
 | Cursor | Codex |
 | --- | --- |
 | `subagent_type: generalPurpose` | A default subagent. |
-| `poteto-agent`, `comment-sicko` | A default subagent whose brief starts with: "Read `<pstack>/agents/<name>.md` in full and follow it as your instructions. `poteto-mode` is at `<pstack>/skills/poteto-mode/SKILL.md`." Give the absolute path. Ignore the `model:` and `is_background:` lines in the agent file. |
+| `poteto-agent`, `comment-sicko` | A default subagent whose brief starts with: "Read `<pstack>/agents/<name>.md` in full and follow it as your instructions. `poteto-mode` is at `<pstack>/skills/poteto-mode/SKILL.md`." Give the absolute path. Ignore the `model:` and `is_background:` lines in the agent file. Never fetch an agent file or skill from the web. If you cannot read the local file, stop and say so. |
 | `readonly: true` | The brief says "do not edit files, and do not run commands that change state". Check `git status` afterward. |
 | `readonly: false` | Omit. |
 | `environment: "cloud"` | Create a worktree first (`git worktree add <dir> -b <branch> <base>`) and tell the worker to work only in `<dir>`. |
@@ -46,7 +46,7 @@ Codex runs only OpenAI models. A pstack role that names another vendor's model r
 
 Follow its steps with these changes:
 
-- Detect. The detected models are the `slug` values in `~/.codex/models_cache.json`, each with the `effort` values in its `supported_reasoning_levels`. Write a real model as `<model> <effort>`, such as `gpt-5.5 xhigh`. The effort is the last token, so the budget step works as written. If the cache is missing, use `model` from `~/.codex/config.toml` and ask the user to confirm it.
+- Detect. The detected models are the `slug` values in `~/.codex/models_cache.json`, each with the `effort` values in its `supported_reasoning_levels`. If the cache is older than a day, run `codex debug models` instead, which prints the live catalog as JSON. Skip a model whose `visibility` is `hide`. No role runs above `xhigh`, so never write `max` or `ultra`. Write a real model as `<model> <effort>`, such as `gpt-5.5 xhigh`. The effort is the last token, so the budget step works as written. If the cache is missing, use `model` from `~/.codex/config.toml` and ask the user to confirm it.
 - Defaults. Map each default slug to the session model (`model` in `~/.codex/config.toml`) at the slug's effort: `claude-opus-5-5-xhigh-fast` is `<model> xhigh`, `claude-opus-5-5-high-fast` is `<model> high`, `claude-fable-5-2-high` is `<model> high`, and `gemini-4-neon-xhigh` is `<model> xhigh`. A panel list keeps its length, so the panel still runs one subagent per entry.
 - Write. Write `~/.codex/pstack-models.md` with no frontmatter, then the comment lines, the `# budget` line, and one line per role from step 5. Overwrite the whole file. Never put the role lines in `AGENTS.md`.
 
