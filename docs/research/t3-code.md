@@ -10,6 +10,21 @@ Keep the provider packages as the entry points. This thread loaded `$pstack:pote
 
 Give pstack a T3-specific execution path when the host exposes the corresponding tools. A standalone Codex instruction to skip PR watching or collapse a review panel to one vendor would discard capabilities available here. The parent owns routing. It must pass each child a self-contained brief and files that the child can read on its target environment. [Delegation](https://github.com/pingdotgg/t3code/blob/main/docs/user/subagents.md) · [Host routing rules](https://github.com/pingdotgg/t3code/blob/main/packages/provider-core/src/server/orchestrationInstructions.ts)
 
+## Skill names in the composer
+
+Checked 2026-12-07 against t3code `9e6c499`, T3 Nightly 0.1.15, and `codex app-server` 0.143. Paths below are in the [t3code repository](https://github.com/pingdotgg/t3code).
+
+- **Typing a skill.** `$` opens the skill picker and `/` opens the command menu, which lists skills too. Picking either inserts `$name`. This works the same for every provider. (`apps/web/src/composer-logic.ts`)
+- **Plugin skills always carry the plugin prefix.** T3 names a plugin skill `<plugin>:<skill>`, so a skill shipped inside the pstack plugin is `$pstack:go`, never `$go`. Skills in plain skill folders keep their bare folder name. (`apps/server/src/provider/Drivers/ClaudeSkills.ts`)
+- **Claude provider.** T3 scans `~/.claude/skills`, the project's `.claude/skills`, synced skills and installed plugins itself. On send it rewrites `$go args` to `/go args`, and Claude Code expands it. A test install of personal short-name skills appeared in T3's cached Claude command list as `go`, `ps-help` and `swarm`. That install was removed. (`ClaudeSkillDispatch.ts`, `~/.t3/caches/claudeAgent.json`)
+- **Codex provider.** T3 asks the Codex app-server for `skills/list`. It returns `~/.agents/skills/*` and the plugin's `pstack:*` skills. It never sees `~/.claude/skills`, so the short names don't exist in Codex threads yet.
+- **`disable-model-invocation`.** T3 doesn't hide these skills. It only matters when one message names several skills: the earlier user-only ones get a pointer to their file, because Claude's Skill tool refuses them.
+- **No alias feature.** T3's only skill setting is `disabledSkills` in `~/.t3/userdata/settings.json`, which hides skills. Nothing installs a skill or defines an alias. [Tools and skills](https://t3.codes/docs/tools)
+
+So a bare `$go` in T3 needs a skill outside the plugin, in each provider's own folder: `~/.claude/skills/` for Claude and `~/.agents/skills/` for Codex. T3 mirrors whatever each provider sees. A short name shipped inside the plugin carries the plugin name. Under the planned rename to `ps`, `go` shows as `$ps:go` in T3 and `/ps:go` in the Claude Code CLI, which prefixes plugin commands the same way.
+
+Not yet checked: a live `$go` run in a T3 Claude thread, and whether Codex has a setting like `disable-model-invocation` that stops it from starting a short-name skill on its own.
+
 ## Durable workflows
 
 The server loads versioned TypeScript definitions from `~/.t3/workflows/` or `T3CODE_WORKFLOWS` when Workflows is enabled in Labs. Define a named workflow with `T3.workflow`. Use named `step` and `agent` calls for work, `Effect.all` for concurrent branches, and `ask` for a decision. Sequence steps in the workflow function. The proposed `phase()`, `parallel()`, and `pipeline()` are unsuitable as the contract for this implementation. [Authoring reference](https://github.com/pingdotgg/t3code/blob/main/skills/t3-workflows/SKILL.md)

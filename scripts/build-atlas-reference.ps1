@@ -4,7 +4,7 @@ $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $pages = [ordered]@{}
 $sources = @(
     Get-ChildItem "$root/upstream/pstack" -Recurse -File -Filter '*.md'
-    Get-Item "$root/adapters/codex.md", "$root/README.md", "$root/docs/PLAN.md", "$root/docs/FEATURES.md", "$root/docs/research/t3-code.md", "$root/plugins/README.md"
+    Get-Item "$root/adapters/codex.md", "$root/README.md", "$root/docs/PLAN.md", "$root/docs/FEATURES.md", "$root/docs/commands.md", "$root/docs/research/t3-code.md", "$root/plugins/README.md"
 )
 foreach ($file in $sources | Sort-Object FullName) {
     $key = [IO.Path]::GetRelativePath($root, $file.FullName).Replace('\', '/')

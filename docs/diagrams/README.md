@@ -1,6 +1,6 @@
 # Explore the pstack atlas
 
-Open [the atlas](index.html) in a local browser. Select a playbook to follow its steps, or open [the network](pages/network.html) and select a node to see its relationships.
+Open [the atlas](index.html) in a local browser. Start with [Entry points](pages/entry-points.html) for the commands you type, or [Find a task](pages/tasks.html) to search by what you want to do. [Browse](pages/browse.html) holds the playbook tree. Select a playbook there to follow its steps, or open [the network](pages/network.html) and select a node to see its relationships.
 
 ## Query the graph
 
