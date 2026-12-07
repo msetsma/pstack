@@ -54,7 +54,7 @@ Installing pstack installs the short names in [commands.md](commands.md), such a
 ### Open questions
 
 - Rename `pstack` to `ps`, or keep both? A rename changes the install command and breaks `/pstack:*` for current users.
-- Does Codex show `$ps:go` or a bare `$go`, and does its `disable-model-invocation` equivalent exist?
+- Does Codex have an equivalent of `disable-model-invocation`, so it never starts a short-name skill on its own? Its app-server already lists plugin skills with the plugin prefix, so a `ps` plugin shows `$ps:go` ([research](research/t3-code.md#skill-names-in-the-composer)).
 - Should `/ps:epic` stay the short name for `figure-it-out`?
 
 ### Done when

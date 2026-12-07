@@ -1,11 +1,12 @@
 const search = document.querySelector('#find');
 const matches = document.querySelector('#matches');
 const tasks = document.querySelector('#tasks');
-const normalize = text => text.toLowerCase().replaceAll('-', ' ');
+const wordsOf = text => text.toLowerCase().split(/[^a-z0-9+.]+/).filter(Boolean);
+const stopWords = new Set(['a', 'an', 'the', 'my', 'i', 'me', 'to', 'of', 'in', 'on', 'for', 'and', 'is', 'it', 'too']);
 
 const allTasks = stages.flatMap(stage => stage.tasks.map(task => ({
   ...task,
-  text: normalize([stage.title, task.want, task.type, task.also, ...task.runs.map(run => run[0])].join(' ')),
+  words: wordsOf([stage.title, task.want, task.type, task.also, ...task.runs.map(run => run[0])].join(' ')),
 })));
 
 function taskCard(task) {
@@ -42,12 +43,13 @@ for (const stage of stages) {
 }
 
 search.addEventListener('input', () => {
-  const words = normalize(search.value).split(/\s+/).filter(Boolean);
+  const words = wordsOf(search.value).filter(word => !stopWords.has(word));
   matches.replaceChildren();
   tasks.hidden = words.length > 0;
   if (!words.length) return;
-  const hit = text => words.every(word => text.includes(word));
-  matches.append(...allTasks.filter(task => hit(task.text)).map(taskCard));
+  // Short words such as "pr" match whole words only, so they don't hit "prompt".
+  const hit = task => words.every(word => task.words.some(w => word.length < 3 ? w === word : w.startsWith(word)));
+  matches.append(...allTasks.filter(hit).map(taskCard));
   if (!matches.children.length) {
     const none = document.createElement('p');
     none.innerHTML = 'Nothing matched. Ask <code>/poteto-help</code> with your question in plain words.';

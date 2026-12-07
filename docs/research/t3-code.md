@@ -21,7 +21,7 @@ Checked 2026-12-07 against t3code `9e6c499`, T3 Nightly 0.1.15, and `codex app-s
 - **`disable-model-invocation`.** T3 doesn't hide these skills. It only matters when one message names several skills: the earlier user-only ones get a pointer to their file, because Claude's Skill tool refuses them.
 - **No alias feature.** T3's only skill setting is `disabledSkills` in `~/.t3/userdata/settings.json`, which hides skills. Nothing installs a skill or defines an alias. [Tools and skills](https://t3.codes/docs/tools)
 
-So a bare `$go` in T3 needs a skill outside the plugin, in each provider's own folder: `~/.claude/skills/` for Claude and `~/.agents/skills/` for Codex. T3 mirrors whatever each provider sees. A short name shipped inside the plugin shows as `$pstack:go` in T3 and as a bare `/go` in the Claude Code CLI.
+So a bare `$go` in T3 needs a skill outside the plugin, in each provider's own folder: `~/.claude/skills/` for Claude and `~/.agents/skills/` for Codex. T3 mirrors whatever each provider sees. A short name shipped inside the plugin carries the plugin name. Under the planned rename to `ps`, `go` shows as `$ps:go` in T3 and `/ps:go` in the Claude Code CLI, which prefixes plugin commands the same way.
 
 Not yet checked: a live `$go` run in a T3 Claude thread, and whether Codex has a setting like `disable-model-invocation` that stops it from starting a short-name skill on its own.
 

@@ -4,7 +4,7 @@
 <p>You start pstack by typing one of these commands. Use <code>/poteto-mode</code> for most work. The others do one job each, and <code>/poteto-mode</code> already calls most of them when a step needs it. Type one yourself when that one job is all you want.</p>
 
 <article class="entry main" id="entry-poteto-mode">
-<h3><a href="skills.html#poteto-mode">/poteto-mode</a> <small>main entry point</small></h3>
+<h2><a href="skills.html#poteto-mode">/poteto-mode</a> <small>main entry point</small></h2>
 <p><strong>What it does.</strong></p>
 <ol class="skill-flow"><li>Reads your goal</li><li>Picks 1 of 22 playbooks</li><li>Copies its steps into a todo list</li><li>Calls other skills and subagents as steps need them</li><li>Verifies and reports with evidence</li></ol>
 <p><strong>How to use it.</strong> Give the goal and a check that can pass or fail. Add what you already know and any real constraint, such as "repro first" or "don't change any code yet".</p>
@@ -16,38 +16,5 @@
 </ul>
 </article>
 
-<div class="entry-group"><h3>Ask before you start</h3>
-<article class="entry"><h4><a href="skills.html#poteto-help">/poteto-help</a></h4><p>Answers a question about pstack, hands you a prompt to send, and links its source. It never starts the work.</p><code>/poteto-help which skill should i use to review this branch?</code></article>
-<article class="entry"><h4><a href="skills.html#setup-pstack">/setup-pstack</a></h4><p>Run once. Detects your models, asks for a reasoning budget, and writes a rule that picks a model per role.</p><code>/setup-pstack</code></article>
-</div>
-
-<div class="entry-group"><h3>Understand code</h3>
-<article class="entry"><h4><a href="skills.html#how">/how</a></h4><p>Walks through how a subsystem works at runtime, or where something should live.</p><code>/how do we dedupe notifications?</code></article>
-<article class="entry"><h4><a href="skills.html#why">/why</a></h4><p>Digs through history for why the code is this way, with citations.</p><code>/why was the retry limit set to five? does the reason still hold?</code></article>
-<article class="entry"><h4><a href="skills.html#teach">/teach</a></h4><p>Runs <code>/how</code> and <code>/why</code> and turns both into one plain explanation, so you actually understand it.</p><code>/teach me how this PR changes retries</code></article>
-<article class="entry"><h4><a href="skills.html#recall">/recall</a></h4><p>Rebuilds your recent context from past chats and live state, then gives a short current-state brief.</p><code>/recall catch me up on the export work from last week</code></article>
-</div>
-
-<div class="entry-group"><h3>Shape the ask</h3>
-<article class="entry"><h4><a href="skills.html#sharpen">/sharpen</a></h4><p>Rewrites your prompt to ask for what an expert would do. Deeper, not bigger. It doesn't do the task.</p><code>/sharpen write a migration guide for the v2 config format.</code></article>
-<article class="entry"><h4><a href="skills.html#reframe">/reframe</a></h4><p>Teaches you the expert words for what you're describing, then rewrites your description with them.</p><code>/reframe some settings save right away and others only on submit</code></article>
-</div>
-
-<div class="entry-group"><h3>Design and review</h3>
-<article class="entry"><h4><a href="skills.html#architect">/architect</a></h4><p>Sketches types, signatures and modules before code, then stays in the loop while code fills in.</p><code>/architect the import pipeline. i care most about how callers use it.</code></article>
-<article class="entry"><h4><a href="skills.html#arena">/arena</a></h4><p>Runs N attempts at the same brief in parallel, picks a base, and grafts in the best parts of the others.</p><code>/arena this, 5 candidates. the cache key format is expensive to change later.</code></article>
-<article class="entry"><h4><a href="skills.html#swarm">/swarm</a></h4><p>Splits work into slices, one worker each, and returns one report. Use it for coverage, not for comparing designs.</p><code>/swarm check every package against its check.sh. one worker per package.</code></article>
-<article class="entry"><h4><a href="skills.html#interrogate">/interrogate</a></h4><p>Adversaries try to break a change or design. Only findings a run proves survive.</p><code>/interrogate the whole branch. no nitpicks unless it's a real bug.</code></article>
-</div>
-
-<div class="entry-group"><h3>Check before you ship</h3>
-<article class="entry"><h4><a href="skills.html#blast-radius">/blast-radius</a></h4><p>Finds what a change could break outside the diff, and proves it safe by running real code.</p><code>/blast-radius this diff</code></article>
-<article class="entry"><h4><a href="skills.html#benchmark-checklist">/benchmark-checklist</a></h4><p>Vets a measured number before you report it. Returns faster, slower, no difference, or inconclusive.</p><code>/benchmark-checklist vet this 40% speedup</code></article>
-<article class="entry"><h4><a href="skills.html#unslop">/unslop</a></h4><p>Cuts AI tells from writing, such as docs, PR text or a reply.</p><code>/unslop the readme changes</code></article>
-</div>
-
-<div class="entry-group"><h3>After a run</h3>
-<article class="entry"><h4><a href="skills.html#show-me-your-work">/show-me-your-work</a></h4><p>Keeps a log of every decision for long or unattended work, so you can audit what happened.</p><code>/show-me-your-work catch me up on what you did last night</code></article>
-<article class="entry"><h4><a href="skills.html#correct">/correct</a></h4><p>Turns a mistake agents keep repeating into a check, such as a type, lint or test, so later runs can't repeat it.</p><code>/correct agents keep calling the database client directly</code></article>
-</div>
-</section></main></body></html>
+<div id="commands"></div>
+</section></main><script src="../assets/commands.js"></script><script src="../assets/entry-points.js"></script></body></html>
