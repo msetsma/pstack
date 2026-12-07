@@ -1,15 +1,27 @@
-# pstack multi-harness fork: plan
+# Plan for pstack in T3 Code
 
-Date: 2026-12-06. Status: investigation done, waiting on decisions (see "Open decisions").
+Reviewed 2026-12-06. The provider packages and upstream sync are in place. The current milestone is a T3-aware pstack run. See the [feature scope](FEATURES.md) and [research evidence](research/t3-code.md).
 
-## Findings
+## Delivery order
 
-### Upstream source of truth
+1. **Establish the entry points.** Keep the generated Claude Code and Codex packages. Add T3 routing to the generator inputs and document how a thread selects it. Check help and poteto mode in fresh T3 threads on both providers. Resolve a referenced playbook and worker file in each. Check standalone invocation and run the existing generator drift check.
+2. **Prove one durable playbook.** Pilot the multi-phase planning playbook with a versioned workflow definition, a named agent step and a review decision. An explicit workflow request starts it. An ordinary planning request stays in the current thread. Check the resulting plan against the same playbook requirements in both cases. Start twice with one key and verify one run. Interrupt after a completed step, resume, and verify a single final plan. Record provider usage and behavior when Workflows is disabled.
+3. **Restore cross-provider reviews.** Route eligible seats through T3 delegation. Exercise one Codex and one Claude seat, verify the returned provider/model identities, collect both findings and test an unavailable seat. For writing tasks, verify each isolated checkout starts at the expected commit. Keep the user's model defaults until they choose overrides.
+4. **Connect the remaining playbooks.** Verify pickup against a known thread, handoff on a linked environment, and a PR watch that wakes the parent. Check a scheduled prompt on an online host, an inline HTML reply, and requested browser and device checks on supported targets. Exercise the private secret prompt with a disposable value. Track missing prerequisites per integration.
+5. **Expand workflow coverage.** Port the next playbook only after the pilot passes. For unattended queue work, demonstrate restart, cancellation, bounded concurrency, and recovery from a failed child without repeating a side effect. Preserve each playbook's stop and merge conditions.
+
+## Existing packaging work
+
+The notes below record the original standalone packaging investigation. Paths, proposed mappings, optional CLI panels and phase numbers in those notes are historical. Use the delivery order above for new work, the [README](../README.md) for current install commands, and the [generator](../scripts/generate.mjs) for the actual layout.
+
+### Findings
+
+#### Upstream source of truth
 
 - pstack lives at `cursor/plugins/pstack` (v0.15.51, last change 2026-12-05). It has 60+ skills, 2 agents (`poteto-agent`, `comment-sicko`), the guide, and the `benny` automation pack, which only runs on Cursor.
 - `poteto/plugins` is a GitHub fork of `cursor/plugins`. Its `main` is 0 commits ahead and 791 behind. Its `add-agent-compatibility-plugin` branch is 0 ahead and 866 behind. It holds nothing that upstream lacks. **Do not fork from it. Fork from `cursor/plugins`.**
 
-### Claude Code support already exists upstream
+#### Claude Code support already exists upstream
 
 - `pstack/docs/harness/claude-code.md` is an adapter. The agent reads it once per session. It maps Cursor names to Claude Code names: tools, subagent fields, models, paths, and Cursor-only features.
 - `scripts/generate-pstack-harness-trees.mjs` builds `harness/pstack/claude-code/` from `pstack/`. It does these things:
@@ -23,7 +35,7 @@ Date: 2026-12-06. Status: investigation done, waiting on decisions (see "Open de
 - Install: `/plugin marketplace add cursor/plugins`, then `/plugin install pstack@cursor-plugins`.
 - The generator has one tree, but its names (`TREE`, `harness-trees`) expect more. A Codex tree fits the existing design.
 
-### Codex plugin format (checked on this machine, `~/.codex`)
+#### Codex plugin format (checked on this machine, `~/.codex`)
 
 - Plugin manifest: `.codex-plugin/plugin.json`. It has `name`, `version`, `skills: "./skills/"` and an `interface` block (`displayName`, `shortDescription`, `category`, `capabilities`, `defaultPrompt`, `logo`, and others). Examples: caveman, superpowers.
 - Marketplace: `.agents/plugins/marketplace.json` at the repo root. Each plugin has `source: {source: "local", path}` and a `policy` block. Codex also reads Claude-style `.claude-plugin/marketplace.json` repos (`claude-plugins-official` is installed as a marketplace here).
@@ -32,9 +44,9 @@ Date: 2026-12-06. Status: investigation done, waiting on decisions (see "Open de
 - Global instructions: `~/.codex/AGENTS.md`. Sessions: `~/.codex/sessions/` (rollout `.jsonl`).
 - The caveman Codex plugin ships `agents/*.md` in Claude format. It is not confirmed that Codex loads them.
 
-## Plan
+### Plan
 
-### Phase 0: standalone repo that syncs from upstream (decided)
+#### Phase 0: standalone repo that syncs from upstream (decided)
 
 Layout of the new repo (`<user>/pstack`):
 
@@ -57,7 +69,7 @@ plugins/codex/              generated
 4. Links that leave the tree point at `cursor/plugins` on GitHub, as they do upstream.
 5. Later, the Codex adapter and the generator change can still go upstream as a manual PR to `cursor/plugins`.
 
-### Phase 1: make the generator multi-harness
+#### Phase 1: make the generator multi-harness
 
 1. Change `generate-pstack-harness-trees.mjs` from one `TREE`/`ADAPTER` to a list of harness specs:
    `{ tree, adapter, manifests: [{path, build}], extraFiles, marketplace }`.
@@ -65,7 +77,7 @@ plugins/codex/              generated
 3. Each adapter gets its own `TERMS` coverage check. A Cursor term with no row in the Codex adapter fails the build, in the same way as for Claude Code.
 4. The adapter line after the H1 points at that tree's adapter.
 
-### Phase 2: Codex tree
+#### Phase 2: Codex tree
 
 1. Write `pstack/docs/harness/codex.md` (adapter). Draft of the mapping (verify each row against current Codex docs and the CLI first):
 
@@ -89,7 +101,7 @@ plugins/codex/              generated
 4. Change the `setup-pstack` section of the Codex adapter to detect Codex models (`gpt-5.5` and the efforts it supports) and write the rule file.
 5. Add a smoke test to CI: run `codex exec` with the plugin installed and a prompt that runs `/setup-pstack --dry-run` or `poteto-help`. Do the same for Claude with `claude -p`. This needs API secrets, so it runs only on a manual dispatch.
 
-### Phase 3 (optional): cross-vendor panels
+#### Phase 3 (optional): cross-vendor panels
 
 `arena`, `interrogate` and `swarm` work best with models from different vendors. In a single harness, a panel has only that vendor's models. The adapter can map a panel entry from another vendor to a headless CLI call:
 
@@ -98,25 +110,25 @@ plugins/codex/              generated
 
 Gate this on the CLI being on `PATH`. If it is not, drop the entry and say so.
 
-### Phase 4 (optional): other harnesses
+#### Phase 4 (optional): other harnesses
 
 A plain Agent Skills tree (`harness/pstack/agent-skills/`) for `npx skills add <fork>/pstack`. That covers OpenCode, Gemini CLI, Kiro, Junie and others. Each needs only a small adapter (subagent and todo tool names).
 
-## Verification
+### Verification
 
 - `node scripts/generate-pstack-harness-trees.mjs --check` passes. The Claude tree is byte-identical to upstream after phase 1.
 - Claude Code: `/plugin marketplace add <fork>`, then install, then `/pstack:poteto-help` responds and `/pstack:setup-pstack` writes `~/.claude/rules/pstack-models.md`.
 - Codex: add the fork as a marketplace in `config.toml`, then enable `pstack@<marketplace>`. A new session lists the pstack skills, `poteto-mode` runs one bug-fix playbook on a toy repo, and it spawns a subagent.
 - Upstream sync: a dry-run merge of `upstream/main` gives no conflicts outside generated trees.
 
-## Decisions
+### Decisions
 
 1. Fork shape: a standalone `pstack` repo that syncs `pstack/` from `cursor/plugins` (phase 0).
 2. Scope for v1: Claude Code and Codex. The generic Agent Skills tree is phase 4.
 3. Cross-vendor panels are a later phase (phase 3).
 4. `benny` and the other Cursor-only material stay out of the generated trees, as upstream does.
 
-## Verify before phase 2
+### Verify before phase 2
 
 - The Codex subagent tool names, and whether plugin `agents/` or `~/.codex/agents/*.toml` custom agents load.
 - Codex skill invocation syntax (`$name` or `/name`).
