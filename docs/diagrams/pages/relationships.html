@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Relationship map · pstack atlas</title>
+  <link rel="stylesheet" href="../assets/atlas.css">
+  <script defer src="../assets/reference-data.js"></script>
+  <script defer src="../assets/atlas-entities.js"></script>
+  <script defer src="../assets/atlas-graph.js"></script>
+  <script defer src="../assets/relationships.js"></script>
+</head>
+<body>
+  <header><a href="../index.html">pstack atlas</a> · <a href="principles.html">Principle map</a></header>
+  <main>
+    <h1>Relationship map</h1>
+    <p><a href="network.html">View the full node graph</a></p>
+    <p><a href="../data/pstack.sqlite" download>Download the SQLite graph</a> · <a href="../data/graph-queries.sql">Example SQL queries</a></p>
+    <details>
+      <summary>Query or rebuild the database</summary>
+      <p>Open <code>pstack.sqlite</code> in a SQLite browser or CLI. Each row in <code>edges</code> points from <code>source</code> to <code>target</code>. Both are IDs in <code>nodes</code>. The edge also carries its type, optional condition, and supporting evidence. Each node records its source file.</p>
+      <pre><code>SELECT type, target, evidence
+FROM edges
+WHERE source = 'automation/benny';</code></pre>
+      <p>The database snapshots this map. When a pair has several references, the map keeps the most specific relationship it recognizes. <code>NAMES</code> records a mention. <code>CALLS</code> records an identified invocation.</p>
+      <p>After a source update, run <code>scripts/build-atlas-reference.ps1</code> in PowerShell 7, then <code>node scripts/build-atlas-graph.mjs</code> from the repository root. Rebuilding the graph uses Node with <code>node:sqlite</code> and a local Chromium browser. Querying the saved database requires only SQLite.</p>
+    </details>
+    <p>Follow a connection to make it the center of the map. Open its evidence to see where the relationship comes from.</p>
+    <label for="center">Explore from</label> <select id="center"></select>
+    <p>Try <a href="#playbook/feature">Feature</a>, <a href="#skill/teach">Teach</a>, or <a href="#agent/comment-sicko">Comment Sicko</a>.</p>
+    <div id="neighborhood" aria-live="polite"></div>
+  </main>
+</body>
+</html>

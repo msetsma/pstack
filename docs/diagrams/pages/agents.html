@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Subagents · pstack atlas</title>
+  <link rel="stylesheet" href="../assets/atlas.css">
+</head>
+<body>
+  <header><a href="../index.html#agents">Back to subagents</a> · <a href="../index.html#skills">Skills</a></header>
+  <main>
+    <h1>Subagents</h1>
+    <article class="skill-sheet" id="comment-sicko">
+      <h2>Comment Sicko</h2>
+      <p>The <a href="skills.html#no-comments">no-comments skill</a> calls this reviewer to examine comments in a diff. It checks each comment against nearby code and flags symbols whose names or structure make the code hard to understand.</p>
+      <ol class="skill-flow"><li>Read the scoped diff</li><li>Check the reason for each comment</li><li>Report deletions, exceptions, and refactor targets</li></ol>
+      <a href="reference.html?doc=upstream%2Fpstack%2Fagents%2Fcomment-sicko.md">Read the original agent prompt</a>
+    <p><a href="relationships.html#agent/comment-sicko">Explore relationships</a></p></article>
+    <article class="skill-sheet" id="poteto-agent">
+      <h2>poteto-agent</h2>
+      <p><a href="skills.html#poteto-mode">Poteto mode</a> delegates a scoped task to this agent. The parent thread owns the overall playbook.</p>
+      <ol class="skill-flow"><li>Receive the parent’s brief</li><li>Read the mode instructions</li><li>Complete the task and report back</li></ol>
+      <a href="reference.html?doc=upstream%2Fpstack%2Fagents%2Fpoteto-agent.md">Read the original agent prompt</a>
+    <p><a href="relationships.html#agent/poteto-agent">Explore relationships</a></p></article>
+  </main>
+</body>
+</html>
