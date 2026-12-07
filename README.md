@@ -17,6 +17,8 @@ To explore pstack visually, open [the atlas](./docs/diagrams/index.html) in a lo
 
 Claude Code prefixes plugin commands, so `/poteto-mode` is `/pstack:poteto-mode`. Run `/pstack:setup-pstack` once to choose models. It writes `~/.claude/rules/pstack-models.md`.
 
+[Short command names](./docs/commands.md) lists planned short names, such as `/ps:go` for `/pstack:poteto-mode`. The plugin doesn't ship them yet.
+
 ### Codex
 
 ```bash

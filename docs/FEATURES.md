@@ -11,6 +11,58 @@ A user can invoke pstack in a provider thread and use the T3 capabilities approp
 - **Continuity.** Use thread search and read for pickup, environment handoff for moving a conversation, and PR watches for work waiting on checks or review.
 - **Automation and verification.** Route scheduled prompts, credentials, visual replies, requested browser work and device checks to the host capabilities documented in the research. Verify each mapping before advertising it.
 
+## Bot UI without Grok Bot
+
+### Goal
+
+`/ps:bot-ui` (upstream `make-bot-ui`) builds a page whose buttons start agent work, and it runs in Claude Code and T3 Code.
+
+### Today
+
+- The skill wakes a Grok Bot through a Cursor Automations webhook routine. It creates the routine with `update_state`, then asks the user to copy a webhook URL and sender key from the Cursor routine panel.
+- Both adapters skip Cursor Automations steps, so the skill has nothing to call outside Cursor.
+
+### Options to compare
+
+- Claude Code: a page that calls a cloud routine through its API trigger, or a local server that starts `claude -p` with the button's JSON as data.
+- T3 Code: a page that starts a scheduled task or sends a prompt to a thread through the T3 tools.
+- Keep the upstream rules either way. The sender key stays on the server, never in the browser or chat, and the agent treats the POST body as untrusted data.
+
+### Done when
+
+- A button click on the generated page starts an agent run in Claude Code, without Cursor.
+- The key never appears in the page source, chat, or skill text.
+- The upstream skill stays unchanged. The fork ships its own skill or an adapter section.
+
+## Short names in every harness
+
+### Goal
+
+Installing pstack installs the short names in [commands.md](commands.md), such as `/ps:go` for `/pstack:poteto-mode`. No separate script and no files copied into `~/.claude/skills`. Plugin updates keep them current.
+
+### Today
+
+- The plugin is named `pstack` and ships only the upstream skill names, so Claude Code shows `/pstack:<skill>`.
+- T3 Code names every plugin skill `<plugin>:<skill>`, so a plugin named `ps` with a skill named `go` shows as `$ps:go` in T3 and `/ps:go` in Claude Code. See [research/t3-code.md](research/t3-code.md#skill-names-in-the-composer).
+
+### Proposed change
+
+1. Name the plugin `ps`, or ship a second plugin named `ps` beside `pstack`.
+2. Have `scripts/generate.mjs` emit one skill per row of commands.md under its short name, so `go` holds the `poteto-mode` skill.
+3. Update cross-references between skills, which use upstream names such as `poteto-mode`.
+
+### Open questions
+
+- Rename `pstack` to `ps`, or keep both? A rename changes the install command and breaks `/pstack:*` for current users.
+- Does Codex show `$ps:go` or a bare `$go`, and does its `disable-model-invocation` equivalent exist?
+- Should `/ps:epic` stay the short name for `figure-it-out`?
+
+### Done when
+
+- After `/plugin install`, `/ps:go <goal>` runs `poteto-mode` in Claude Code, checked in a live run.
+- T3 Claude and Codex threads list the `ps:` names, checked in a live run.
+- A plugin update needs no extra step.
+
 ## 1. Native skill text for each harness (dropped)
 
 Dropped on 2026-12-06 in favor of feature 2. Kept for reference in case the T3 Code research shows that the provider plugins are still needed.
