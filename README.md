@@ -4,8 +4,6 @@ This repository packages [pstack](https://github.com/cursor/plugins/tree/main/ps
 
 Read [upstream's README](./upstream/pstack/README.md) for what pstack does and how to use it.
 
-To explore pstack visually, open [the atlas](./docs/diagrams/index.html) in a local browser.
-
 ## Install
 
 ### Claude Code
