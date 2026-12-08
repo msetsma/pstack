@@ -6,8 +6,6 @@ The `ps:` prefix keeps the short names apart from Claude Code's built-in command
 
 These names are a plan. The plugin doesn't ship them yet. [Planned features](FEATURES.md#short-names-in-every-harness) tracks the work. Until then, use the full commands, such as `/pstack:poteto-mode` in Claude Code or `$poteto-mode` in Codex.
 
-This file is generated from [docs/diagrams/assets/commands.js](diagrams/assets/commands.js). Edit that file, then run `node scripts/build-commands-md.mjs`.
-
 ## Start here
 
 | Short | Full pstack command | What it does |

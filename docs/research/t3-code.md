@@ -2,8 +2,6 @@
 
 Reviewed 2026-12-06 against the installed T3 CLI, the tools exposed to this Codex thread, and T3's public documentation.
 
-Explore the [playbook flowcharts and principle map](../diagrams/index.html).
-
 ## Decisions
 
 Keep the provider packages as the entry points. This thread loaded `$pstack:poteto-mode` from the Codex plugin cache. T3 documents installing skill files into provider skill directories and managing their visibility in T3. A plugin is one distribution option. We found no documented T3 marketplace that installs one namespaced pstack bundle across providers. A shared source tree can still generate both packages. Check skill discovery and bundled file resolution in a fresh thread for each supported provider before changing distribution. [Skills settings](https://t3.codes/docs/tools) · [T3 workflow skill installation](https://t3.codes/docs/workflows)
