@@ -2,6 +2,8 @@
 
 Reviewed 2026-12-06 against the installed T3 CLI, the tools exposed to this Codex thread, and T3's public documentation.
 
+The [pstack and T3 map](t3-pstack-map.md) lists, skill by skill, where pstack should use T3 tools.
+
 ## Decisions
 
 Keep the provider packages as the entry points. This thread loaded `$pstack:poteto-mode` from the Codex plugin cache. T3 documents installing skill files into provider skill directories and managing their visibility in T3. A plugin is one distribution option. We found no documented T3 marketplace that installs one namespaced pstack bundle across providers. A shared source tree can still generate both packages. Check skill discovery and bundled file resolution in a fresh thread for each supported provider before changing distribution. [Skills settings](https://t3.codes/docs/tools) · [T3 workflow skill installation](https://t3.codes/docs/workflows)
@@ -23,7 +25,9 @@ So a bare `$go` in T3 needs a skill outside the plugin, in each provider's own f
 
 Not yet checked: a live `$go` run in a T3 Claude thread, and whether Codex has a setting like `disable-model-invocation` that stops it from starting a short-name skill on its own.
 
-## Durable workflows
+## T3 workflows
+
+See [how T3 runs workflows and how clients reach them](t3-workflows-api.md) for the engine, the API and the CLI-to-MCP mapping.
 
 The server loads versioned TypeScript definitions from `~/.t3/workflows/` or `T3CODE_WORKFLOWS` when Workflows is enabled in Labs. Define a named workflow with `T3.workflow`. Use named `step` and `agent` calls for work, `Effect.all` for concurrent branches, and `ask` for a decision. Sequence steps in the workflow function. The proposed `phase()`, `parallel()`, and `pipeline()` are unsuitable as the contract for this implementation. [Authoring reference](https://github.com/pingdotgg/t3code/blob/main/skills/t3-workflows/SKILL.md)
 
@@ -38,7 +42,7 @@ This host instructs agents to use a workflow only when asked. A request to run a
 | Arena, interrogate, swarm | Discover eligible providers, models and options with `orchestrator_capabilities`. This environment advertised Codex, Claude and OpenCode as cross-provider child targets. Verify the model behind each seat before claiming vendor diversity. Use `delegate_task` for those seats, background work or an isolated checkout. Follow the returned continuation. Report unavailable requested models. [Delegation](https://github.com/pingdotgg/t3code/blob/main/docs/user/subagents.md) |
 | Concurrent edits, pickup, recall | A delegated child with `isolation: "worktree"` receives committed parent state. A separate top-level worktree thread requires a request for a new thread. Search and read threads for context. Use environment links and handoff when the user wants the same thread on another machine. A worktree supplies checkout isolation on its host. [Host routing rules](https://github.com/pingdotgg/t3code/blob/main/packages/provider-core/src/server/orchestrationInstructions.ts) |
 | Babysit and shipping | Link each PR, inspect its checks and reviews, diagnose CI failures with `ci_logs`, and rerun appropriate checks with `ci_rerun`. The parent registers `watch_pull_request` when it needs a wake-up. Preserve the playbook's merge authorization. [Source control](https://github.com/pingdotgg/t3code/blob/main/docs/user/source-control.md) |
-| Overnight tasks and Benny | Schedule a single prompt with `schedule_task`. Consider a durable workflow for multistage work with persisted progress. Check the host's uptime, trigger, delivery and provider access before claiming parity with a specific Cursor automation. [Scheduling](https://github.com/pingdotgg/t3code/blob/main/docs/user/project-settings.md) · [Workflow triggers](https://t3.codes/docs/workflows) |
+| Overnight tasks and Benny | Schedule a single prompt with `schedule_task`. Consider a T3 workflow for multistage work with persisted progress. Check the host's uptime, trigger, delivery and provider access before claiming parity with a specific Cursor automation. [Scheduling](https://github.com/pingdotgg/t3code/blob/main/docs/user/project-settings.md) · [Workflow triggers](https://t3.codes/docs/workflows) |
 | Teach, ketchup, statechart | Pass HTML to `html_preview`, then display it with `html_render`. Export an actual file when the request is for a shareable asset. [Visual replies](https://github.com/pingdotgg/t3code/blob/main/docs/user/html-renders.md) |
 | Visual parity and verification | For requested browser work, inspect `preview_status` and use the shared browser. For device work, discover an available device before promising a run. For ordinary code verification, drive the project's existing checks. [Browser](https://github.com/pingdotgg/t3code/blob/main/docs/user/browser.md) · [Devices](https://github.com/pingdotgg/t3code/blob/main/docs/user/devices.md) |
 | Credentials needed for a task | Use `request_secret` when only the user can supply the value. Keep the value out of prompts, child briefs and reports. [Secret handling](https://github.com/pingdotgg/t3code/blob/main/docs/user/secrets.md) |
