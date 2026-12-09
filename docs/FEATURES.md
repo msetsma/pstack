@@ -38,7 +38,7 @@ The CLI keeps one copy in `~/.agents/skills`, which Codex and OpenCode read, and
 
 The `skills` CLI copies only each skill's own folder, so the generator writes a flat `skills/` output to a `dist` branch:
 
-- The adapters, the guide and the README move into a `pstack-harness` skill folder, and every link out of a skill points there.
+- The adapters, the guide, the README, the agent files and the guide images move into a `pstack-harness` skill folder, and every link out of a skill points there.
 - The install shares one copy of each skill across providers, so the adapter line chooses at run time: the Claude Code adapter in Claude Code, the Codex adapter in Codex. One more adapter, `adapters/t3.md`, covers every provider in T3, because T3 gives each provider the same tools. A skill reads it as well whenever the session has T3's tools.
 - A check fails the build on a broken relative link and on a skill name likely to clash with other installed skills, since the prefix is gone.
 
@@ -80,7 +80,7 @@ Done when a deliberate break of each kind shows up in a PR or an issue.
 
 ## Short names in every harness
 
-Done by the install. The `skills` CLI drops the `pstack:` prefix, so the names in [commands.md](commands.md) become the skill names themselves. The `/ps:` aliases are no longer needed.
+These come with the install in [PLAN.md](PLAN.md) step 1. The `skills` CLI drops the `pstack:` prefix, so you type `/poteto-mode`, not `/pstack:poteto-mode`. The `/ps:` aliases planned earlier are dropped.
 
 ## Bundle deslop
 

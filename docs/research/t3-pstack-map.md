@@ -1,10 +1,10 @@
 # Where pstack and T3 Code meet
 
-Written 2026-12-08. Goal: map each pstack step that T3 Code can do better, decide how pstack reaches T3's tools, and and list what is still unverified. The decisions it follows are in [DECISIONS.md](../DECISIONS.md). Nothing here is built yet. The engine and API it relies on are in [t3-workflows-api.md](t3-workflows-api.md). The earlier host survey is in [t3-code.md](t3-code.md).
+Written 2026-12-08. Goal: map each pstack step that T3 Code can do better, decide how pstack reaches T3's tools, and list what is still unverified. The decisions it follows are in [DECISIONS.md](../DECISIONS.md). Nothing here is built yet. The engine and API it relies on are in [t3-workflows-api.md](t3-workflows-api.md). The earlier host survey is in [t3-code.md](t3-code.md).
 
 ## How pstack reaches T3
 
-pstack skills use Cursor names, and each harness adapter maps them. The plan adds `adapters/t3.md`, shipped in the `pstack-harness` skill that [PLAN.md](../PLAN.md) step 1 builds. Skills read it when the session has `orchestrator_capabilities`. Outside T3 nothing changes.
+pstack skills use Cursor names, and each harness adapter maps them. The plan adds `adapters/t3.md`, shipped in the `pstack-harness` skill that [PLAN.md](../PLAN.md) step 1 builds. Skills read it when the session has T3's tools, such as `orchestrator_capabilities` ([decision 8](../DECISIONS.md)). Outside T3 nothing changes.
 
 `t3.md` holds two kinds of rows:
 
@@ -21,7 +21,7 @@ Ordered by value. "Override" marks a step where a mapping alone isn't enough.
 | --- | --- | --- | --- |
 | **Babysit**, **Shipping** | Polls GitHub with `scripts/watch-pr`, wakes with `/loop` or a watcher subagent | Register `watch_pull_request` and end the turn. Read with `pull_request_read`, diagnose with `ci_logs`, rerun flakes with `ci_rerun`, reply with `pull_request_respond`. Link each PR with `link_pull_request`. | Override. T3 forbids sleep loops and `--watch` for PR waits, so today's watcher breaks a host rule. |
 | **Opening a PR** | `gh pr create` | `pull_request_create`, which links the PR to the thread | Mapping |
-| **Arena**, **interrogate**, **swarm** | `Agent` subagents, `environment: "cloud"` becomes a plain worktree | `delegate_task` with `isolation: "worktree"` for edits, so each child is a visible thread on its own branch. Seats from the models rule ([decision 2](../DECISIONS.md)). | Mapping |
+| **Arena**, **interrogate**, **swarm** | `Agent` subagents, `environment: "cloud"` becomes a plain worktree | A Claude workflow for the Claude seats when the thread runs ultracode. Otherwise `delegate_task`, with `isolation: "worktree"` for edits, so each child is a visible thread on its own branch. Seats from the models rule ([decision 2](../DECISIONS.md)). | Mapping |
 | **Autonomous run**, **autopilot-full**, **autopilot-stack** | Cursor `/loop` and Automations, skipped outside Cursor | Event waits use PR watches. A single timed prompt uses `schedule_task`. Multi-stage work that must survive a restart becomes a T3 workflow, only when you ask for one. | Override for the wake-up step |
 | **Session pickup**, **recall**, **show-me-your-work** audit | Read `.jsonl` transcripts for this workspace | `t3_thread_search` and `t3_thread_read` across threads, including delegated children. `t3_thread_handoff` moves a thread to a linked machine. | Mapping |
 | **Pause safely**, **worktree cleanup** | `git worktree` audit script | `t3_worktree_list` and `t3_worktree_status` show which worktrees T3 manages and which thread owns each. Cleanup keeps those it doesn't own. | Mapping |

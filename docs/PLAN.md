@@ -16,7 +16,7 @@ Goal: [pstack for T3 Code](FEATURES.md), following the [decisions](DECISIONS.md)
 4. **PR loop.** Override babysit, shipping and opening-a-PR so PR waits use `watch_pull_request`, status uses `pull_request_read`, and CI uses `ci_logs` and `ci_rerun`. No polling loops.
    Check: on a real PR, babysit registers a watch, ends its turn, wakes on a check result, and never merges without approval.
 
-5. **Delegation.** Route arena, interrogate and swarm seats through `delegate_task`, with `isolation: "worktree"` for edits. Apply the deep-mode policy from setup.
+5. **Delegation.** Run arena, interrogate and swarm seats as a Claude workflow when the thread runs ultracode, and through `delegate_task` otherwise, with `isolation: "worktree"` for edits. Group the run's threads with `t3_thread_group`. Apply the deep-mode policy from setup.
    Check: one swarm run's children are visible threads, each on its own branch from the expected commit. A heavy-role child gets ultracode only when the parent has it on.
 
 6. **Continuity.** Session pickup, recall and the show-me-your-work audit use `t3_thread_search` and `t3_thread_read`. Worktree cleanup keeps worktrees T3 manages for a live thread.
@@ -41,4 +41,5 @@ These come from the [map](research/t3-pstack-map.md#not-verified-yet) and gate t
 - `watch_pull_request` wakes a thread that ended its turn. Gates step 4.
 - `t3_thread_search` finds a delegated child's thread. Gates step 6.
 - A Claude workflow subagent can call T3 tools. Matters only when a panel mixes vendors.
+- `t3_thread_group` can group a `delegate_task` child. Gates step 5's grouping.
 - Codex in a T3 thread lists the skills from `~/.agents/skills` and gets T3's tools. Gates step 1 for Codex. Codex is off on the test machine.

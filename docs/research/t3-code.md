@@ -19,31 +19,13 @@ Checked 2026-12-07 against t3code `9e6c499`, T3 Nightly 0.1.15, and `codex app-s
 - **`disable-model-invocation`.** T3 doesn't hide these skills. It only matters when one message names several skills: the earlier user-only ones get a pointer to their file, because Claude's Skill tool refuses them.
 - **No alias feature.** T3's only skill setting is `disabledSkills` in `~/.t3/userdata/settings.json`, which hides skills. Nothing installs a skill or defines an alias. [Tools and skills](https://t3.codes/docs/tools)
 
-So a bare `$go` in T3 needs a skill outside the plugin, in each provider's own folder: `~/.claude/skills/` for Claude and `~/.agents/skills/` for Codex. T3 mirrors whatever each provider sees. A short name shipped inside the plugin carries the plugin name. Under the planned rename to `ps`, `go` shows as `$ps:go` in T3 and `/ps:go` in the Claude Code CLI, which prefixes plugin commands the same way.
+So a bare `$go` in T3 needs a skill outside the plugin, in each provider's own folder: `~/.claude/skills/` for Claude and `~/.agents/skills/` for Codex. T3 mirrors whatever each provider sees. A short name shipped inside the plugin carries the plugin name. This finding led to [decision 7](../DECISIONS.md): install with `npx skills` into each provider's folder, which drops the prefix.
 
 Not yet checked: a live `$go` run in a T3 Claude thread, and whether Codex has a setting like `disable-model-invocation` that stops it from starting a short-name skill on its own.
 
-## T3 workflows
+## T3 workflows and playbooks
 
-See [how T3 runs workflows and how clients reach them](t3-workflows-api.md) for the engine, the API and the CLI-to-MCP mapping.
-
-The server loads versioned TypeScript definitions from `~/.t3/workflows/` or `T3CODE_WORKFLOWS` when Workflows is enabled in Labs. Define a named workflow with `T3.workflow`. Use named `step` and `agent` calls for work, `Effect.all` for concurrent branches, and `ask` for a decision. Sequence steps in the workflow function. The proposed `phase()`, `parallel()`, and `pipeline()` are unsuitable as the contract for this implementation. [Authoring reference](https://github.com/pingdotgg/t3code/blob/main/skills/t3-workflows/SKILL.md)
-
-Start a named definition with `t3 workflow start <name> --input <json> --key <key>`. Track its run in the Workflows view or with `t3 workflow show <run>`. Completed steps have checkpoints. A failed agent step can pause for resume. Give external writes idempotency keys or reconcile the destination before retrying. Keep old definition versions available for unfinished runs. Agent steps use the target provider account. Cap fan-out and record actual provider usage before estimating the cost of a playbook. The host must be online to advance runs. [Workflow lifecycle](https://t3.codes/docs/workflows) · [Provider accounts](https://github.com/pingdotgg/t3code/blob/main/docs/user/README.md)
-
-This host instructs agents to use a workflow only when asked. A request to run a workflow can leave the choice of playbook to pstack. Invoking generic poteto mode alone does not convey that request. Keep ordinary playbook routing available when Workflows is disabled. [Orchestration instructions](https://github.com/pingdotgg/t3code/blob/main/packages/provider-core/src/server/orchestrationInstructions.ts)
-
-## Capabilities by playbook
-
-| Playbook or task | T3 integration and operating conditions |
-| --- | --- |
-| Arena, interrogate, swarm | Discover eligible providers, models and options with `orchestrator_capabilities`. This environment advertised Codex, Claude and OpenCode as cross-provider child targets. Verify the model behind each seat before claiming vendor diversity. Use `delegate_task` for those seats, background work or an isolated checkout. Follow the returned continuation. Report unavailable requested models. [Delegation](https://github.com/pingdotgg/t3code/blob/main/docs/user/subagents.md) |
-| Concurrent edits, pickup, recall | A delegated child with `isolation: "worktree"` receives committed parent state. A separate top-level worktree thread requires a request for a new thread. Search and read threads for context. Use environment links and handoff when the user wants the same thread on another machine. A worktree supplies checkout isolation on its host. [Host routing rules](https://github.com/pingdotgg/t3code/blob/main/packages/provider-core/src/server/orchestrationInstructions.ts) |
-| Babysit and shipping | Link each PR, inspect its checks and reviews, diagnose CI failures with `ci_logs`, and rerun appropriate checks with `ci_rerun`. The parent registers `watch_pull_request` when it needs a wake-up. Preserve the playbook's merge authorization. [Source control](https://github.com/pingdotgg/t3code/blob/main/docs/user/source-control.md) |
-| Overnight tasks and Benny | Schedule a single prompt with `schedule_task`. Consider a T3 workflow for multistage work with persisted progress. Check the host's uptime, trigger, delivery and provider access before claiming parity with a specific Cursor automation. [Scheduling](https://github.com/pingdotgg/t3code/blob/main/docs/user/project-settings.md) · [Workflow triggers](https://t3.codes/docs/workflows) |
-| Teach, ketchup, statechart | Pass HTML to `html_preview`, then display it with `html_render`. Export an actual file when the request is for a shareable asset. [Visual replies](https://github.com/pingdotgg/t3code/blob/main/docs/user/html-renders.md) |
-| Visual parity and verification | For requested browser work, inspect `preview_status` and use the shared browser. For device work, discover an available device before promising a run. For ordinary code verification, drive the project's existing checks. [Browser](https://github.com/pingdotgg/t3code/blob/main/docs/user/browser.md) · [Devices](https://github.com/pingdotgg/t3code/blob/main/docs/user/devices.md) |
-| Credentials needed for a task | Use `request_secret` when only the user can supply the value. Keep the value out of prompts, child briefs and reports. [Secret handling](https://github.com/pingdotgg/t3code/blob/main/docs/user/secrets.md) |
+[t3-workflows-api.md](t3-workflows-api.md) explains how T3 workflows run. The [pstack and T3 map](t3-pstack-map.md) lists which T3 tool each playbook uses. Both replace the notes this page held on 2026-12-06.
 
 ## Evidence on this host
 
