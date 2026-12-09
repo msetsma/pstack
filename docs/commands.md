@@ -4,7 +4,7 @@ pstack's command names come from upstream, and Claude Code adds the plugin name 
 
 The `ps:` prefix keeps the short names apart from Claude Code's built-in commands, so `/ps:help` doesn't collide with `/help`. Best-practice skills use `/ps:bp-<language>`, such as `/ps:bp-typescript`.
 
-These names are a plan. The plugin doesn't ship them yet. [Planned features](FEATURES.md#short-names-in-every-harness) tracks the work. Until then, use the full commands, such as `/pstack:poteto-mode` in Claude Code or `$poteto-mode` in Codex.
+These names were a plan, and the planned `npx skills` install replaces them: it drops the `pstack:` prefix, so you type `/poteto-mode`. [FEATURES.md](FEATURES.md#short-names-in-every-harness) has the details. The "What it does" column still describes each command. Until then, use the full commands, such as `/pstack:poteto-mode` in Claude Code or `$poteto-mode` in Codex.
 
 ## Start here
 

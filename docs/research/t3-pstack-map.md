@@ -1,26 +1,6 @@
 # Where pstack and T3 Code meet
 
-Written 2026-12-08. Goal: map each pstack step that T3 Code can do better, decide how pstack reaches T3's tools, and record the decisions made so far. Nothing here is built yet. The engine and API it relies on are in [t3-workflows-api.md](t3-workflows-api.md). The earlier host survey is in [t3-code.md](t3-code.md).
-
-## Decisions
-
-| # | Decision | Why |
-| --- | --- | --- |
-| 1 | Each user's providers, models and limits come from `/setup-pstack`, never from these docs or the adapter. In T3, setup reads `orchestrator_capabilities` and asks what to use and what to avoid. | Users have different providers and accounts. One place decides. |
-| 2 | Panels use whatever seats setup recorded. With no second vendor, they run same-vendor seats and report that the vendor check did not run. | A panel stays useful on any single provider. |
-| 3 | A provider's deep mode, such as Claude's `ultracode`, is a setup choice. The default turns it on for a child only when the parent has it on and the child's role is heavy. | Cost stays tied to an explicit opt-in. The option exists only on providers that offer it. |
-| 4 | Reach T3 through one adapter file, not edits to each skill. | Skills already read their harness adapter once per session. Upstream skill text stays verbatim. |
-| 5 | The first version is verified on Claude threads. Other providers work by design but stay unverified until someone runs them. | Claude is the provider available to test on. |
-| 6 | Never change T3, and never depend on a T3 PR, issue or discussion landing. Use only what T3 ships. | The fork can't steer T3's roadmap. Shared-skill requests there were closed as not planned. |
-| 7 | Install with `npx skills` into each provider's own skill folder, from a flat `dist` branch the generator writes. Rejected: a T3-level MCP server, `--plugin-dir` in T3 launch arguments, and a T3 `skillRoots` setting. | The goal is one install and one update command, not T3-level files. `npx skills` reaches Claude, Codex and OpenCode with no T3 change. |
-| 8 | The flat install shares one copy of each skill across providers, so the adapter line chooses at run time: the Claude Code adapter in Claude Code, the Codex adapter in Codex, and `t3.md` as well when T3's tools are present. | A per-provider adapter line baked into `SKILL.md` would be wrong for every other provider reading the same file. |
-| 9 | Name workflows by origin: "T3 workflow" for `~/.t3/workflows` files the T3 server runs, "Claude workflow" for Claude Code's `Workflow` tool and ultracode. Never "durable workflow". | Readers know where each one runs from its name. |
-| 10 | `upstream/pstack/` stays verbatim. The generated `plugins/` trees may differ from upstream's harness output. | Fork additions, such as bundled skills and short names, live in the generator, never in upstream files. |
-| 11 | Bundle skills pstack runs from other Cursor plugins, starting with `deslop` from `cursor-team-kit`, synced verbatim with their license. | They aren't Cursor-specific, and pstack's playbooks call them before each commit. |
-| 12 | Put a run's threads in one T3 thread group when the Labs setting is on. Skip quietly when it's off. | The sidebar shows a run as one unit. Delegated children need the parent to group them. |
-| 13 | `poteto-agent` and `comment-sicko` don't ship in the flat install. In T3, a playbook spawns them with `delegate_task` and a brief whose first line says to read `worker.md`. | The `skills` CLI installs skills only, not subagents. |
-
-For decision 3, heavy roles are the models rule lines `feature, refactoring`, `bug-fix`, `perf-issue`, `hillclimb` and `judgment and prose`. `swarm workers` and verification runs stay off. A parent reads its own setting from `inheritedOptions` in the `orchestrator_capabilities` result (inferred, not tested).
+Written 2026-12-08. Goal: map each pstack step that T3 Code can do better, decide how pstack reaches T3's tools, and and list what is still unverified. The decisions it follows are in [DECISIONS.md](../DECISIONS.md). Nothing here is built yet. The engine and API it relies on are in [t3-workflows-api.md](t3-workflows-api.md). The earlier host survey is in [t3-code.md](t3-code.md).
 
 ## How pstack reaches T3
 
@@ -41,7 +21,7 @@ Ordered by value. "Override" marks a step where a mapping alone isn't enough.
 | --- | --- | --- | --- |
 | **Babysit**, **Shipping** | Polls GitHub with `scripts/watch-pr`, wakes with `/loop` or a watcher subagent | Register `watch_pull_request` and end the turn. Read with `pull_request_read`, diagnose with `ci_logs`, rerun flakes with `ci_rerun`, reply with `pull_request_respond`. Link each PR with `link_pull_request`. | Override. T3 forbids sleep loops and `--watch` for PR waits, so today's watcher breaks a host rule. |
 | **Opening a PR** | `gh pr create` | `pull_request_create`, which links the PR to the thread | Mapping |
-| **Arena**, **interrogate**, **swarm** | `Agent` subagents, `environment: "cloud"` becomes a plain worktree | `delegate_task` with `isolation: "worktree"` for edits, so each child is a visible thread on its own branch. Seats from the models rule (decision 2). | Mapping |
+| **Arena**, **interrogate**, **swarm** | `Agent` subagents, `environment: "cloud"` becomes a plain worktree | `delegate_task` with `isolation: "worktree"` for edits, so each child is a visible thread on its own branch. Seats from the models rule ([decision 2](../DECISIONS.md)). | Mapping |
 | **Autonomous run**, **autopilot-full**, **autopilot-stack** | Cursor `/loop` and Automations, skipped outside Cursor | Event waits use PR watches. A single timed prompt uses `schedule_task`. Multi-stage work that must survive a restart becomes a T3 workflow, only when you ask for one. | Override for the wake-up step |
 | **Session pickup**, **recall**, **show-me-your-work** audit | Read `.jsonl` transcripts for this workspace | `t3_thread_search` and `t3_thread_read` across threads, including delegated children. `t3_thread_handoff` moves a thread to a linked machine. | Mapping |
 | **Pause safely**, **worktree cleanup** | `git worktree` audit script | `t3_worktree_list` and `t3_worktree_status` show which worktrees T3 manages and which thread owns each. Cleanup keeps those it doesn't own. | Mapping |
@@ -60,7 +40,7 @@ The two overlap. This is the rule the adapter will state.
 
 - **Claude workflow** (the `Workflow` tool, which ultracode turns on by default) for work you start and watch in one sitting: reviews, audits, design bakeoffs, migrations. Fast fan-out, control flow based on results, Claude models only, ends with the session.
 - **T3 workflow** for work that must survive a restart, waits on PRs or people, runs on a schedule or webhook, or must never repeat a side effect. Only on an explicit request, because T3 asks agents to start workflows only when asked.
-- **Both** when a long T3 run has heavy stages. A workflow `agent` step starts a Claude thread, and decision 4 decides whether that thread gets ultracode.
+- **Both** when a long T3 run has heavy stages. A workflow `agent` step starts a Claude thread, and [decision 3](../DECISIONS.md) decides whether that thread gets ultracode.
 
 When ultracode is on, pstack's fan-out skills (swarm, interrogate, arena, review) run as Claude workflows for their Claude seats. The models rule maps straight onto `agent({model, effort})`.
 

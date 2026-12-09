@@ -1,6 +1,6 @@
 # Plan
 
-Goal: [pstack for T3 Code](FEATURES.md), installed with one `npx skills` command, with every Cursor-only pstack feature running on a T3 feature. Each step ends in a check that passes or fails. A step starts only after the one before it passes.
+Goal: [pstack for T3 Code](FEATURES.md), following the [decisions](DECISIONS.md), installed with one `npx skills` command, with every Cursor-only pstack feature running on a T3 feature. Each step ends in a check that passes or fails. A step starts only after the one before it passes.
 
 ## Steps
 
@@ -31,6 +31,7 @@ Goal: [pstack for T3 Code](FEATURES.md), installed with one `npx skills` command
 ## Later
 
 - Bot UI without Grok Bot, after step 7.
+- Bundle deslop, an idea in [FEATURES.md](FEATURES.md#bundle-deslop).
 
 ## Open checks
 

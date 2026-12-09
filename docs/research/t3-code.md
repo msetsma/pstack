@@ -6,9 +6,7 @@ The [pstack and T3 map](t3-pstack-map.md) lists, skill by skill, where pstack sh
 
 ## Decisions
 
-Keep the provider packages as the entry points. This thread loaded `$pstack:poteto-mode` from the Codex plugin cache. T3 documents installing skill files into provider skill directories and managing their visibility in T3. A plugin is one distribution option. We found no documented T3 marketplace that installs one namespaced pstack bundle across providers. A shared source tree can still generate both packages. Check skill discovery and bundled file resolution in a fresh thread for each supported provider before changing distribution. [Skills settings](https://t3.codes/docs/tools) · [T3 workflow skill installation](https://t3.codes/docs/workflows)
-
-Give pstack a T3-specific execution path when the host exposes the corresponding tools. A standalone Codex instruction to skip PR watching or collapse a review panel to one vendor would discard capabilities available here. The parent owns routing. It must pass each child a self-contained brief and files that the child can read on its target environment. [Delegation](https://github.com/pingdotgg/t3code/blob/main/docs/user/subagents.md) · [Host routing rules](https://github.com/pingdotgg/t3code/blob/main/packages/provider-core/src/server/orchestrationInstructions.ts)
+The decisions this survey led to are in [DECISIONS.md](../DECISIONS.md). The survey's first take, to keep separate provider packages as the entry points, was replaced by decision 7.
 
 ## Skill names in the composer
 

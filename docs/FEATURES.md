@@ -2,7 +2,7 @@
 
 Goal: any T3 Code user can install pstack with one command and get pstack's playbooks and principles running on T3's features, with everything pstack can do in Cursor.
 
-Upstream pstack is built around Cursor and Grok tooling: Automations, cloud agents, Bugbot, Grok Bot and `/loop`. Its playbooks and principles are the part worth keeping. This fork keeps them verbatim and swaps each Cursor-only feature for the T3 feature that does the same job. The [plan](PLAN.md) orders the work. The [map](research/t3-pstack-map.md) lists each skill's T3 tools.
+Upstream pstack is built around Cursor and Grok tooling: Automations, cloud agents, Bugbot, Grok Bot and `/loop`. Its playbooks and principles are the part worth keeping. This fork keeps them verbatim and swaps each Cursor-only feature for the T3 feature that does the same job. The [decisions](DECISIONS.md) set the rules, the [plan](PLAN.md) orders the work, and the [map](research/t3-pstack-map.md) lists each skill's T3 tools.
 
 Terms used on every page:
 
@@ -81,6 +81,10 @@ Done when a deliberate break of each kind shows up in a PR or an issue.
 ## Short names in every harness
 
 Done by the install. The `skills` CLI drops the `pstack:` prefix, so the names in [commands.md](commands.md) become the skill names themselves. The `/ps:` aliases are no longer needed.
+
+## Bundle deslop
+
+An idea. pstack's playbooks run `/deslop` before each commit, but Cursor ships it in its `cursor-team-kit` plugin, so it is missing outside Cursor. The skill itself has no Cursor-only parts. The sync script could copy it and its MIT license from `cursor-team-kit`, the generator could bundle it, and a lint could fail when a skill names `cursor-team-kit` with no adapter row. A prototype on the `feat/vendor-deslop` branch did this, and Claude ran the bundled skill. `control-ui` and `control-cli` come from the same plugin and would need the same treatment.
 
 ## Bot UI without Grok Bot
 
