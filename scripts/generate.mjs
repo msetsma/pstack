@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Build one installable plugin tree per agent harness from upstream/pstack/.
 // Port of cursor/plugins scripts/generate-pstack-harness-trees.mjs, extended to several harnesses.
-// The claude-code tree must stay byte-identical to upstream's harness/pstack/claude-code/.
+// The claude-code tree starts from upstream's harness/pstack/claude-code/. Fork additions may change it (docs/DECISIONS.md, decision 10).
 // Usage: node scripts/generate.mjs [--check]
 
 import { createHash } from "node:crypto";

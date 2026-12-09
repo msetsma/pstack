@@ -1,105 +1,91 @@
-# Planned features
+# pstack for T3 Code
 
-The T3 Code edition is the priority. Provider packages exist today. T3 integration is planned. The [research](research/t3-code.md) records the host checks and references. The [plan](PLAN.md) defines the acceptance checks.
+Goal: any T3 Code user can install pstack with one command and get pstack's playbooks and principles running on T3's features, with everything pstack can do in Cursor.
 
-## T3 Code edition
+Upstream pstack is built around Cursor and Grok tooling: Automations, cloud agents, Bugbot, Grok Bot and `/loop`. Its playbooks and principles are the part worth keeping. This fork keeps them verbatim and swaps each Cursor-only feature for the T3 feature that does the same job. The [decisions](DECISIONS.md) set the rules, the [plan](PLAN.md) orders the work, and the [map](research/t3-pstack-map.md) lists each skill's T3 tools.
 
-A user can invoke pstack in a provider thread and use the T3 capabilities appropriate to the playbook. Keep provider skill discovery, the upstream sync and standalone use working.
+Terms used on every page:
 
-- **Workflows.** When the user asks for a durable workflow, poteto mode can select a suitable named definition. Start with one bounded playbook. Show its run, progress, output and recovery after interruption.
-- **Delegation.** Select eligible panel seats from the live provider catalog. Preserve requested models, report unavailable seats, and isolate edits in T3-managed worktrees.
-- **Continuity.** Use thread search and read for pickup, environment handoff for moving a conversation, and PR watches for work waiting on checks or review.
-- **Automation and verification.** Route scheduled prompts, credentials, visual replies, requested browser work and device checks to the host capabilities documented in the research. Verify each mapping before advertising it.
+- **T3 workflow.** A `.ts` file in `~/.t3/workflows/` that the T3 server runs. It survives restarts, runs on schedules and webhooks, waits on PRs and people. See [t3-workflows-api.md](research/t3-workflows-api.md).
+- **Claude workflow.** A script from Claude Code's `Workflow` tool, run inside one Claude thread. Ultracode turns it on by default. It ends with the session.
 
-## Bot UI without Grok Bot
+## Parity with pstack on Cursor
 
-### Goal
+Each Cursor-only feature gets a T3 equivalent.
 
-`/ps:bot-ui` (upstream `make-bot-ui`) builds a page whose buttons start agent work, and it runs in Claude Code and T3 Code.
+| pstack on Cursor | pstack on T3 |
+| --- | --- |
+| Automations: routines, scheduled wakes, webhooks | T3 workflow triggers (`every`, `daily`, `webhook`, new issue or PR) and `schedule_task` |
+| The `benny` automation pack | T3 workflows |
+| Cloud agents | `delegate_task` with `isolation: "worktree"`, and linked environments |
+| `/loop` and watcher subagents | `watch_pull_request`, `schedule_task`, and waits inside a T3 workflow |
+| Bugbot and the built-in PR tool | `pull_request_*`, `ci_logs`, `ci_rerun` |
+| Asking for a secret in chat | `request_secret` |
+| Fan-out inside one chat | A Claude workflow when the thread runs ultracode, `delegate_task` otherwise |
 
-### Today
+Done when each row runs in a fresh T3 thread, checked live.
 
-- The skill wakes a Grok Bot through a Cursor Automations webhook routine. It creates the routine with `update_state`, then asks the user to copy a webhook URL and sender key from the Cursor routine panel.
-- Both adapters skip Cursor Automations steps, so the skill has nothing to call outside Cursor.
+## One install, one update command
 
-### Options to compare
+T3 has no skill install of its own, and this fork never changes T3 or waits on a T3 PR or issue. So pstack installs into each provider's own skill folder with the [`skills` CLI](https://github.com/vercel-labs/skills). What matters is one install command and one update command, not where the files sit.
 
-- Claude Code: a page that calls a cloud routine through its API trigger, or a local server that starts `claude -p` with the button's JSON as data.
-- T3 Code: a page that starts a scheduled task or sends a prompt to a thread through the T3 tools.
-- Keep the upstream rules either way. The sender key stays on the server, never in the browser or chat, and the agent treats the POST body as untrusted data.
+```bash
+npx skills add msetsma/pstack#dist -g -a claude-code codex opencode --skill '*' -y
+npx skills update -g
+```
 
-### Done when
+The CLI keeps one copy in `~/.agents/skills`, which Codex and OpenCode read, and symlinks each skill into `~/.claude/skills`. Skill names lose the `pstack:` prefix, so `/poteto-mode` works as typed.
 
-- A button click on the generated page starts an agent run in Claude Code, without Cursor.
-- The key never appears in the page source, chat, or skill text.
-- The upstream skill stays unchanged. The fork ships its own skill or an adapter section.
+The `skills` CLI copies only each skill's own folder, so the generator writes a flat `skills/` output to a `dist` branch:
+
+- The adapters, the guide, the README, the agent files and the guide images move into a `pstack-harness` skill folder, and every link out of a skill points there.
+- The install shares one copy of each skill across providers, so the adapter line chooses at run time: the Claude Code adapter in Claude Code, the Codex adapter in Codex. One more adapter, `adapters/t3.md`, covers every provider in T3, because T3 gives each provider the same tools. A skill reads it as well whenever the session has T3's tools.
+- A check fails the build on a broken relative link and on a skill name likely to clash with other installed skills, since the prefix is gone.
+
+What doesn't ship this way: the `poteto-agent` and `comment-sicko` subagents. In T3, a playbook spawns them with `delegate_task` and a brief whose first line says to read `worker.md`.
+
+If pingdotgg/t3code#17691 (install skills from a source, in Settings → Tools) lands, the same install becomes a button in T3. Nothing here depends on it.
+
+Done when one `npx skills add` gives a fresh T3 thread on Claude and on Codex poteto mode with its links resolving, and `npx skills update -g` picks up a new `dist` commit.
+
+## Setup asks about each user's providers
+
+`/setup-pstack` in T3 reads `orchestrator_capabilities` and asks:
+
+- which providers and model routes to use, and which to avoid
+- the model for each role, and the panel seats
+- the deep-mode policy for each provider that has one, such as Claude's `ultracode`. The default is on for a child only when the parent has it and the role is heavy.
+- the reasoning budget
+
+It writes the answers to the user's config. No user's answers live in this repository. With one provider, panels run same-vendor seats and say the vendor check did not run.
+
+Done when setup on a T3 host with one provider and on one with two providers writes configs that the panels and delegates follow.
+
+## Claude workflows and T3 workflows
+
+- A **Claude workflow** for work you start and watch in one sitting: reviews, audits, bakeoffs, migrations. Fast fan-out with control flow based on results.
+- A **T3 workflow** for work that must survive a restart, waits on PRs or people, runs on a trigger, or must never repeat a side effect. Started only when the user asks, as T3 requires.
+- **Both** when a long T3 workflow has a heavy stage. Its `agent` step starts a thread that runs its own Claude workflow.
+
+Done when the adapter states the rule, and one playbook runs as a T3 workflow that survives a server restart.
+
+## Staying current with upstream pstack and T3
+
+Two things change under the fork.
+
+- **Upstream pstack adds a skill or a Cursor term.** The weekly sync regenerates, and a term with no row in `adapters/t3.md` fails the sync PR with the missing row named.
+- **T3 adds, renames or removes a tool.** A scheduled check reads T3's current tool names, compares them to the tools `adapters/t3.md` names, and opens an issue that lists broken rows and new tools to consider. T3 ships nightly, so this runs weekly at least.
+
+Done when a deliberate break of each kind shows up in a PR or an issue.
 
 ## Short names in every harness
 
-### Goal
+These come with the install in [PLAN.md](PLAN.md) step 1. The `skills` CLI drops the `pstack:` prefix, so you type `/poteto-mode`, not `/pstack:poteto-mode`. The `/ps:` aliases planned earlier are dropped.
 
-Installing pstack installs the short names in [commands.md](commands.md), such as `/ps:go` for `/pstack:poteto-mode`. No separate script and no files copied into `~/.claude/skills`. Plugin updates keep them current.
+## Bundle deslop
 
-### Today
+An idea. pstack's playbooks run `/deslop` before each commit, but Cursor ships it in its `cursor-team-kit` plugin, so it is missing outside Cursor. The skill itself has no Cursor-only parts. The sync script could copy it and its MIT license from `cursor-team-kit`, the generator could bundle it, and a lint could fail when a skill names `cursor-team-kit` with no adapter row. A prototype on the `feat/vendor-deslop` branch did this, and Claude ran the bundled skill. `control-ui` and `control-cli` come from the same plugin and would need the same treatment.
 
-- The plugin is named `pstack` and ships only the upstream skill names, so Claude Code shows `/pstack:<skill>`.
-- T3 Code names every plugin skill `<plugin>:<skill>`, so a plugin named `ps` with a skill named `go` shows as `$ps:go` in T3 and `/ps:go` in Claude Code. See [research/t3-code.md](research/t3-code.md#skill-names-in-the-composer).
+## Bot UI without Grok Bot
 
-### Proposed change
-
-1. Name the plugin `ps`, or ship a second plugin named `ps` beside `pstack`.
-2. Have `scripts/generate.mjs` emit one skill per row of commands.md under its short name, so `go` holds the `poteto-mode` skill.
-3. Update cross-references between skills, which use upstream names such as `poteto-mode`.
-
-### Open questions
-
-- Rename `pstack` to `ps`, or keep both? A rename changes the install command and breaks `/pstack:*` for current users.
-- Does Codex have an equivalent of `disable-model-invocation`, so it never starts a short-name skill on its own? Its app-server already lists plugin skills with the plugin prefix, so a `ps` plugin shows `$ps:go` ([research](research/t3-code.md#skill-names-in-the-composer)).
-- Should `/ps:epic` stay the short name for `figure-it-out`?
-
-### Done when
-
-- After `/plugin install`, `/ps:go <goal>` runs `poteto-mode` in Claude Code, checked in a live run.
-- T3 Claude and Codex threads list the `ps:` names, checked in a live run.
-- A plugin update needs no extra step.
-
-## 1. Native skill text for each harness (dropped)
-
-Dropped on 2026-12-06 in favor of feature 2. Kept for reference in case the T3 Code research shows that the provider plugins are still needed.
-
-### Goal
-
-Each generated plugin reads as if it were written for its harness. No Cursor terms remain in the skill text, and the agent does not have to translate names at runtime.
-
-### Today
-
-- The generator copies upstream skill text unchanged.
-- It adds one line after the H1 of 23 skills: "In <harness>, read the <harness> adapter once per session before you follow this skill."
-- The agent reads `docs/harness/<harness>.md` and maps each Cursor name while it works. Examples: `Task` to `Agent` or `spawn_agent`, `generalPurpose` to `general-purpose`, `~/.cursor/rules/pstack-models.mdc` to `~/.claude/rules/pstack-models.md`.
-- Costs: an extra file read each session, agents that sometimes miss a mapping, and skills that look foreign to the harness.
-
-### Proposed change
-
-- Rewrite the skill text at build time, one rule set per harness. Example rules:
-  - Claude Code: `Task` becomes `Agent`. `AskQuestion` becomes `AskUserQuestion`. `subagent_type: generalPurpose` becomes `subagent_type: "general-purpose"`. `/poteto-mode` becomes `/pstack:poteto-mode`.
-  - Codex: `Task` becomes `spawn_agent` and `wait_agent`. A todo list becomes `update_plan`. `/poteto-mode` becomes `$poteto-mode`. The `.cursor/rules/` and `.cursor/skills/` paths become their Codex equivalents.
-- Remove the adapter line from the skills. Delete each adapter, or keep a short one only for rules that text replacement cannot express.
-- Replace the "adapter has a row for every term" lint with "no Cursor term is left in the generated output". The build fails when upstream adds a term that no rule covers.
-
-### Design questions
-
-- Many mappings are not one-word swaps:
-  - Subagent fields change shape. `readonly: true` becomes a different `subagent_type` plus a line in the brief. `environment: "cloud"` becomes a worktree.
-  - Model slugs become a `model` and `effort` pair.
-  - Steps that need Cursor-only features (Bugbot, Automations, cloud agents) need their own rules.
-  
-  Decide which of these become phrase-level rewrites and which become rewritten sections.
-- Plain English words such as "Task" or "todo list" can also be ordinary prose. Rules must match the term in context (backticks, tool-call shapes) so they do not mangle prose.
-- The Claude Code plugin stops being byte-identical to upstream's `harness/pstack/claude-code/`. Replace that check with snapshot tests of the rewrite rules, plus a rendered diff in every sync PR.
-- Upstream rewording can make a rule stop matching. The "no Cursor term left" lint catches this. Decide whether a sync PR that fails the lint still opens. Today's sync workflow opens it and puts the failure in the PR body.
-
-### Done when
-
-- The generated plugins contain no Cursor tool names, field names, paths, or slugs.
-- No skill tells the agent to read an adapter.
-- The Claude Code and Codex smoke tests from the README still pass: the skills list, `poteto-help` answers, and the `comment-sicko` subagent spawns.
+A stretch goal. `make-bot-ui` builds a page whose buttons start agent work through a Cursor Automations webhook. In T3, a T3 workflow `webhook()` trigger can take that role, with its secret kept in a server-side path. Done when a button starts a T3 run and the secret never appears in the page, the chat or the skill.

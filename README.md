@@ -4,6 +4,10 @@ This repository packages [pstack](https://github.com/cursor/plugins/tree/main/ps
 
 Read [upstream's README](./upstream/pstack/README.md) for what pstack does and how to use it.
 
+## Plans for T3 Code
+
+This fork is adapting pstack to [T3 Code](https://t3.codes). [FEATURES.md](./docs/FEATURES.md) says what users get, [DECISIONS.md](./docs/DECISIONS.md) holds the decisions, and [PLAN.md](./docs/PLAN.md) orders the work.
+
 ## Install
 
 ### Claude Code
@@ -15,7 +19,7 @@ Read [upstream's README](./upstream/pstack/README.md) for what pstack does and h
 
 Claude Code prefixes plugin commands, so `/poteto-mode` is `/pstack:poteto-mode`. Run `/pstack:setup-pstack` once to choose models. It writes `~/.claude/rules/pstack-models.md`.
 
-[Short command names](./docs/commands.md) lists planned short names, such as `/ps:go` for `/pstack:poteto-mode`. The plugin doesn't ship them yet.
+[Short command names](./docs/commands.md) lists each command and what it does.
 
 ### Codex
 
@@ -53,7 +57,7 @@ The [Codex adapter](./adapters/codex.md) maps each Cursor name in the skills to 
 | `.claude-plugin/marketplace.json` | Claude Code marketplace. It points at `plugins/claude-code`. |
 | `.agents/plugins/marketplace.json` | Codex marketplace. It points at `plugins/codex`. |
 
-`plugins/claude-code/` is byte-identical to upstream's own `harness/pstack/claude-code/`.
+`upstream/pstack/` stays verbatim. The generated `plugins/` trees may differ from upstream's own harness output.
 
 ## Maintain
 
