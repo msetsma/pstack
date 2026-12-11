@@ -6,7 +6,7 @@ Read [upstream's README](./upstream/pstack/README.md) for what pstack does and h
 
 ## Plans for T3 Code
 
-This fork is adapting pstack to [T3 Code](https://t3.codes). [FEATURES.md](./docs/FEATURES.md) says what users get, [DECISIONS.md](./docs/DECISIONS.md) holds the decisions, and [PLAN.md](./docs/PLAN.md) orders the work.
+This fork is becoming a [T3 Code](https://t3.codes) package only. The Claude Code and Codex plugins below work until [PLAN.md](./docs/PLAN.md) step 1 replaces them. [FEATURES.md](./docs/FEATURES.md) says what users get, [DECISIONS.md](./docs/DECISIONS.md) holds the decisions, and [PLAN.md](./docs/PLAN.md) orders the work.
 
 ## Install
 

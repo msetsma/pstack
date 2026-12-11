@@ -2,7 +2,7 @@
 
 Goal: any T3 Code user can install pstack with one command and get pstack's playbooks and principles running on T3's features, with everything pstack can do in Cursor.
 
-Upstream pstack is built around Cursor and Grok tooling: Automations, cloud agents, Bugbot, Grok Bot and `/loop`. Its playbooks and principles are the part worth keeping. This fork keeps them verbatim and swaps each Cursor-only feature for the T3 feature that does the same job. The [decisions](DECISIONS.md) set the rules, the [plan](PLAN.md) orders the work, and the [map](research/t3-pstack-map.md) lists each skill's T3 tools.
+Upstream pstack is built around Cursor and Grok tooling: Automations, cloud agents, Bugbot, Grok Bot and `/loop`. Its playbooks and principles are the part worth keeping. This fork keeps them verbatim and swaps each Cursor-only feature for the T3 feature that does the same job. It targets T3 Code only. For pstack in plain Claude Code, use upstream. The [decisions](DECISIONS.md) set the rules, the [plan](PLAN.md) orders the work, and the [map](research/t3-pstack-map.md) lists each skill's T3 tools.
 
 Terms used on every page:
 
@@ -21,7 +21,7 @@ Each Cursor-only feature gets a T3 equivalent.
 | `/loop` and watcher subagents | `watch_pull_request`, `schedule_task`, and waits inside a T3 workflow |
 | Bugbot and the built-in PR tool | `pull_request_*`, `ci_logs`, `ci_rerun` |
 | Asking for a secret in chat | `request_secret` |
-| Fan-out inside one chat | A Claude workflow when the thread runs ultracode, `delegate_task` otherwise |
+| Fan-out inside one chat | A Claude workflow when the thread runs ultracode. Otherwise the provider's subagent tool, or `delegate_task` for another provider or a separate checkout |
 
 Done when each row runs in a fresh T3 thread, checked live.
 
@@ -38,11 +38,11 @@ The CLI keeps one copy in `~/.agents/skills`, which Codex and OpenCode read, and
 
 The `skills` CLI copies only each skill's own folder, so the generator writes a flat `skills/` output to a `dist` branch:
 
-- The adapters, the guide, the README, the agent files and the guide images move into a `pstack-harness` skill folder, and every link out of a skill points there.
-- The install shares one copy of each skill across providers, so the adapter line chooses at run time: the Claude Code adapter in Claude Code, the Codex adapter in Codex. One more adapter, `adapters/t3.md`, covers every provider in T3, because T3 gives each provider the same tools. A skill reads it as well whenever the session has T3's tools.
+- The adapter, the guide, the README, the agent files and the guide images move into a `pstack-harness` skill folder, and every link out of a skill points there.
+- The install shares one copy of each skill across providers, so every skill's adapter line points at one file, `adapters/t3.md`. It covers every provider, because T3 gives each provider the same tools. Its base rows name no provider's tools. They say to use the session's own subagent, question, plan and file tools.
 - A check fails the build on a broken relative link and on a skill name likely to clash with other installed skills, since the prefix is gone.
 
-What doesn't ship this way: the `poteto-agent` and `comment-sicko` subagents. In T3, a playbook spawns them with `delegate_task` and a brief whose first line says to read `worker.md`.
+What doesn't ship this way: the `poteto-agent` and `comment-sicko` subagents. A playbook spawns them as a child with a brief whose first line says to read `worker.md`.
 
 If pingdotgg/t3code#17691 (install skills from a source, in Settings → Tools) lands, the same install becomes a button in T3. Nothing here depends on it.
 
@@ -57,7 +57,14 @@ Done when one `npx skills add` gives a fresh T3 thread on Claude and on Codex po
 - the deep-mode policy for each provider that has one, such as Claude's `ultracode`. The default is on for a child only when the parent has it and the role is heavy.
 - the reasoning budget
 
-It writes the answers to the user's config. No user's answers live in this repository. With one provider, panels run same-vendor seats and say the vendor check did not run.
+It writes the answers to `~/.pstack/models.md`, one line per role, and every provider reads that file before it picks a model for a role. A role value names the provider, the model and the effort:
+
+```
+bug-fix: claudeAgent/claude-opus-5-5 high
+interrogate reviewers: claudeAgent/claude-fable-5-2 high, codex/gpt-6.2-sol xhigh, inherit-parent
+```
+
+No user's answers live in this repository. With one provider, panels run same-vendor seats and say the vendor check did not run.
 
 Done when setup on a T3 host with one provider and on one with two providers writes configs that the panels and delegates follow.
 

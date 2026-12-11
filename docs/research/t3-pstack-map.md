@@ -4,10 +4,11 @@ Written 2026-12-08. Goal: map each pstack step that T3 Code can do better, decid
 
 ## How pstack reaches T3
 
-pstack skills use Cursor names, and each harness adapter maps them. The plan adds `adapters/t3.md`, shipped in the `pstack-harness` skill that [PLAN.md](../PLAN.md) step 1 builds. Skills read it when the session has T3's tools, such as `orchestrator_capabilities` ([decision 8](../DECISIONS.md)). Outside T3 nothing changes.
+pstack skills use Cursor names, and one adapter maps them: `adapters/t3.md`, shipped in the `pstack-harness` skill that [PLAN.md](../PLAN.md) step 1 builds. Every skill reads it, in every provider ([decision 8](../DECISIONS.md)). This repository has no other adapter and no support outside T3 ([decision 13](../DECISIONS.md)).
 
-`t3.md` holds two kinds of rows:
+`t3.md` holds three kinds of rows:
 
+- **Base rows.** A Cursor name and the session's own tool for it, with no provider's tool named, such as `Task` to "your session's subagent tool". These cover subagents, questions, plans, file tools, paths, models and transcripts.
 - **Mappings.** A pstack step and the T3 tool that does it, such as "PR status wait" to `watch_pull_request`.
 - **Overrides.** A step that has to behave differently in T3, such as babysit not polling. The generator applies these to the fork's output. `upstream/pstack/` stays untouched.
 
@@ -21,18 +22,18 @@ Ordered by value. "Override" marks a step where a mapping alone isn't enough.
 | --- | --- | --- | --- |
 | **Babysit**, **Shipping** | Polls GitHub with `scripts/watch-pr`, wakes with `/loop` or a watcher subagent | Register `watch_pull_request` and end the turn. Read with `pull_request_read`, diagnose with `ci_logs`, rerun flakes with `ci_rerun`, reply with `pull_request_respond`. Link each PR with `link_pull_request`. | Override. T3 forbids sleep loops and `--watch` for PR waits, so today's watcher breaks a host rule. |
 | **Opening a PR** | `gh pr create` | `pull_request_create`, which links the PR to the thread | Mapping |
-| **Arena**, **interrogate**, **swarm** | `Agent` subagents, `environment: "cloud"` becomes a plain worktree | A Claude workflow for the Claude seats when the thread runs ultracode. Otherwise `delegate_task`, with `isolation: "worktree"` for edits, so each child is a visible thread on its own branch. Seats from the models rule ([decision 2](../DECISIONS.md)). | Mapping |
+| **Arena**, **interrogate**, **swarm** | `Agent` subagents, `environment: "cloud"` becomes a plain worktree | A Claude workflow for the Claude seats when the thread runs ultracode. Otherwise the provider's subagent tool for a same-provider seat that doesn't edit, and `delegate_task` for another provider or for edits, with `isolation: "worktree"`, so each editing child is a visible thread on its own branch ([decision 14](../DECISIONS.md)). Seats from the models rule ([decision 2](../DECISIONS.md)). | Mapping |
 | **Autonomous run**, **autopilot-full**, **autopilot-stack** | Cursor `/loop` and Automations, skipped outside Cursor | Event waits use PR watches. A single timed prompt uses `schedule_task`. Multi-stage work that must survive a restart becomes a T3 workflow, only when you ask for one. | Override for the wake-up step |
 | **Session pickup**, **recall**, **show-me-your-work** audit | Read `.jsonl` transcripts for this workspace | `t3_thread_search` and `t3_thread_read` across threads, including delegated children. `t3_thread_handoff` moves a thread to a linked machine. | Mapping |
 | **Pause safely**, **worktree cleanup** | `git worktree` audit script | `t3_worktree_list` and `t3_worktree_status` show which worktrees T3 manages and which thread owns each. Cleanup keeps those it doesn't own. | Mapping |
 | **Teach**, **ketchup**, **statechart**, **reflect** | HTML files or text | `html_preview`, then `html_render` inline. A file only when you ask for something to share. | Mapping |
 | **Visual parity**, **prototype**, `control-ui` | External browser tooling | `preview_*` for the shared browser, `device_*` for simulators. Only when the task asks for browser or device work. | Mapping |
 | **make-bot-ui** | Cursor Automations webhook, skipped outside Cursor | A T3 workflow `webhook()` trigger keeps its secret in a server path, or the page launches a thread through `/mcp` | Override. Covers the Bot UI stretch goal in [FEATURES.md](../FEATURES.md). |
-| **setup-pstack** | Detects models from the `Agent` tool schema | `orchestrator_capabilities` lists providers, models and options, including `ultracode` and `effort` | Override for the detect step |
+| **setup-pstack** | Detects models from the `Agent` tool schema | `orchestrator_capabilities` lists providers, models and options, including `ultracode` and `effort`. Setup writes `~/.pstack/models.md` with `<provider>/<model> <effort>` values ([decision 15](../DECISIONS.md)). | Override for the detect and write steps |
 | Any step that needs a key or token | Ask in chat, or skip | `request_secret` | Mapping |
 | **Multi-phase plan**, **autopilot-stack**, **arena**, **swarm** | No link between the threads of one run | `t3_thread_group` puts a run's threads in one sidebar group. Reuse the group that `t3_thread_list` shows for the run, or make one with a new UUID and the run's goal as its name. Delegated children don't join on their own, so the parent groups them. Skip when the Thread groups Labs setting is off. | Mapping |
 
-No change for the principle skills, the writing skills (unslop, technical-writing, no-prose), tdd, architect, typescript-best-practices, why, how, sharpen, reframe and correct.
+Only the base rows apply to the principle skills, the writing skills (unslop, technical-writing, no-prose), tdd, architect, typescript-best-practices, why, how, sharpen, reframe and correct.
 
 ## Claude workflow or T3 workflow
 
