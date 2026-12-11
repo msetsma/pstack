@@ -53,7 +53,7 @@ When ultracode is on, pstack's fan-out skills (swarm, interrogate, arena, review
 4. `t3_thread_search` finding a delegated child's thread for session pickup.
 5. `t3_thread_group` grouping a `delegate_task` child. T3 doesn't group delegated tasks, subagents or workflow steps on its own (`docs/user/thread-sidebar.md`), and its docs don't say whether a parent can group one by hand.
 
-Each is one short run. Run them before the matching row ships.
+Step 0 of the plan ran these on 2026-12-11. The results are in [PLAN.md](../PLAN.md#open-checks).
 
 ## Order of work
 
