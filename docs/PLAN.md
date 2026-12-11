@@ -1,14 +1,38 @@
 # Plan
 
-Goal: [pstack for T3 Code](FEATURES.md), following the [decisions](DECISIONS.md), installed with one `npx skills` command, with every Cursor-only pstack feature running on a T3 feature. Each step ends in a check that passes or fails. A step starts only after the one before it passes.
+Goal: [pstack for T3 Code](FEATURES.md), following the [decisions](DECISIONS.md), installed with one `npx skills` command, with every Cursor-only pstack feature running on a T3 feature. Each step ends in a check that passes or fails. A step starts only after every step it depends on passes.
+
+## Order
+
+```
+0 ── 1a ── 1b ── 1c ── 2 ─┬─ 3 ── 5 ── 7
+                          ├─ 4
+                          ├─ 6
+                          └─ 8
+```
+
+Steps on different branches after step 2 don't depend on each other and can run in parallel. Step 5 needs the models file from step 3. Step 7 needs the delegation rules from step 5.
+
+## Recording checks
+
+A scripted check runs in CI or from `node scripts/generate.mjs --check`. A manual check, such as one that needs a live T3 thread, is run by whoever opens the step's PR. That person writes the result in the PR description: the date, pass or fail, and a link to the thread or run that shows it. A step's PR doesn't merge without that record.
 
 ## Steps
 
-1. **One adapter, flat `skills` output.** Write `adapters/t3.md` with the base rows: each Cursor name that `adapters/codex.md` and upstream's Claude Code adapter map, restated with no provider's tool names ([decision 8](DECISIONS.md)). Make `dist` the only output of `scripts/generate.mjs`: a flat `skills/` folder with a `pstack-harness` skill that holds the adapter, guide, README, agents and guide images. Rewrite each link that leaves a skill to point there, and point every skill's adapter line at `t3.md`. Remove the `plugins/` trees, both marketplace files, `adapters/codex.md` and the per-harness generator code ([decision 13](DECISIONS.md)). Publish to a `dist` branch, so the CLI never finds the copies under `upstream/pstack/skills`.
-   Check: the generator fails on a Cursor term with no row, on any broken relative link and on a clashing skill name. `npx skills add` from the `dist` branch, run with a throwaway `HOME`, installs every skill. Claude lists them, and poteto mode reads its adapter through the link. `npx skills update -g` picks up a new commit.
+0. **Spike the open checks.** Run each check in [Open checks](#open-checks) once, before the step it gates. Record each result in the table there. Where a check fails, the step it gates uses that check's fallback.
+   Check: every open check has a recorded result, and every failed check names the fallback its step will use.
+
+1a. **One adapter, flat `skills` output.** Write `adapters/t3.md` with the base rows: each Cursor name that `adapters/codex.md` and upstream's Claude Code adapter map, restated with no provider's tool names ([decision 8](DECISIONS.md)). Add a `dist` output to `scripts/generate.mjs`: a flat `skills/` folder with a `pstack-harness` skill that holds the adapter, guide, README, agents and guide images. Rewrite each link that leaves a skill to point there, and point every skill's adapter line at `t3.md`. Leave the existing outputs in place for now.
+   Check: the generator fails on a Cursor term with no row, on any broken relative link and on a clashing skill name. Each failure has a test fixture that triggers it.
+
+1b. **Publish and install.** Publish the `dist` output to a `dist` branch, so the CLI never finds the copies under `upstream/pstack/skills`.
+   Check: `npx skills add` from the `dist` branch, run with a throwaway `HOME`, installs every skill. Claude in a T3 thread lists them, and poteto mode reads its adapter through the link. `npx skills update -g` picks up a new commit.
+
+1c. **Remove the old outputs.** Remove the `plugins/` trees, both marketplace files, `adapters/codex.md` and the per-harness generator code ([decision 13](DECISIONS.md)). Make `dist` the generator's only output.
+   Check: `node scripts/generate.mjs --check` passes, and the step 1b install check still passes from a fresh `dist` commit.
 
 2. **Add the T3 rows.** Add the mapping rows and overrides from the [map](research/t3-pstack-map.md) to `adapters/t3.md`. Add the generator lint that fails on a T3 tool name that doesn't exist.
-   Check: `node scripts/generate.mjs --check` passes. A fresh T3 thread answers `poteto-help` and names T3 tools where the adapter maps them.
+   Check: `node scripts/generate.mjs --check` passes, and fails on a test copy with a misspelled T3 tool name. A fresh T3 thread answers `poteto-help` and names T3 tools where the adapter maps them.
 
 3. **Setup in T3.** `/setup-pstack` reads `orchestrator_capabilities`, asks the questions in [FEATURES.md](FEATURES.md#setup-asks-about-each-users-providers), and writes `~/.pstack/models.md` in the format of [decision 15](DECISIONS.md). The adapter row for the models rule points every provider at that file.
    Check: every value written is a provider and model that `orchestrator_capabilities` lists, at `xhigh` or below. On a host with one provider, panels get same-vendor seats and say so. With a second provider configured, a panel seat runs there. A rerun keeps the user's choices.
@@ -35,12 +59,14 @@ Goal: [pstack for T3 Code](FEATURES.md), following the [decisions](DECISIONS.md)
 
 ## Open checks
 
-These come from the [map](research/t3-pstack-map.md#not-verified-yet) and gate the step named.
+These come from the [map](research/t3-pstack-map.md#not-verified-yet). Step 0 runs each one and fills in its result. If a check fails, the gated step uses the fallback instead of stopping. Every fallback uses only what T3 already ships ([decision 6](DECISIONS.md)).
 
-- A T3 workflow `agent` step accepts `ultracode` in its model options. Gates step 5 for workflow children.
-- `watch_pull_request` wakes a thread that ended its turn. Gates step 4.
-- `t3_thread_search` finds a delegated child's thread. Gates step 6.
-- A Claude workflow subagent can call T3 tools. Matters only when a panel mixes vendors.
-- `t3_thread_group` can group a `delegate_task` child. Gates step 5's grouping.
-- Codex in a T3 thread lists the skills from `~/.agents/skills` and gets T3's tools. Gates step 1 for Codex, and shows whether the base rows read right outside Claude. Codex is on for the test machine as of 2026-12-11, so this can run.
-- A `delegate_task` child on another provider can read `~/.pstack/models.md`. Gates step 3 for cross-provider children.
+| Check | Gates | Fallback if it fails | Result |
+| --- | --- | --- | --- |
+| Codex in a T3 thread lists the skills from `~/.agents/skills` and gets T3's tools. Codex is on for the test machine as of 2026-12-11. | 1b for Codex | Codex stays unverified ([decision 5](DECISIONS.md)). Step 1b checks Claude only. | |
+| A `delegate_task` child on another provider can read `~/.pstack/models.md`. | 3 for cross-provider children | The parent resolves the child's role from the file and passes the provider, model and effort in `delegate_task`'s target. | |
+| `watch_pull_request` wakes a thread that ended its turn. | 4 | Babysit uses `schedule_task` to start a check-in at a fixed interval. Each check-in reads `pull_request_read` once and ends its turn. | |
+| A T3 workflow `agent` step accepts `ultracode` in its model options. | 5 for workflow children | Heavy-role children that need ultracode run through `delegate_task`, which lists `ultracode` as a Claude option. | |
+| `t3_thread_group` can group a `delegate_task` child. | 5's grouping | Skip grouping for delegated children, as [decision 11](DECISIONS.md) does when Labs is off. The parent lists its children's thread links in its own thread. | |
+| A Claude workflow subagent can call T3 tools. Matters only when a panel mixes vendors. | 5 for mixed-vendor panels | The parent runs the Claude seats in the workflow and starts the other vendors' seats itself with `delegate_task`. | |
+| `t3_thread_search` finds a delegated child's thread. | 6 | The parent records each child's thread id from the `delegate_task` result in its own thread. Pickup reads the parent with `t3_thread_read` and follows those ids. | |
