@@ -1,33 +1,44 @@
 #!/usr/bin/env node
-// Build one installable plugin tree per agent harness from upstream/pstack/.
+// Build the installable outputs from upstream/pstack/: one plugin tree per agent harness in plugins/,
+// and the flat `skills/` folder in dist/ that `npx skills` installs (docs/PLAN.md, step 1a).
 // Port of cursor/plugins scripts/generate-pstack-harness-trees.mjs, extended to several harnesses.
 // The claude-code tree starts from upstream's harness/pstack/claude-code/. Fork additions may change it (docs/DECISIONS.md, decision 10).
 // Usage: node scripts/generate.mjs [--check]
+//        node scripts/generate.mjs --pstack <dir> --adapter <file>   lint the dist output of a test copy, write nothing
 
 import { createHash } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join, posix, relative } from "node:path";
+import { dirname, join, posix, relative, resolve as absolute } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 
+const { values: args } = parseArgs({
+  options: { check: { type: "boolean" }, pstack: { type: "string" }, adapter: { type: "string" } },
+});
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const PSTACK = join(ROOT, "upstream", "pstack");
+// A test copy (--pstack) builds only the dist output and writes nothing.
+const TEST_COPY = args.pstack !== undefined;
+const PSTACK = TEST_COPY ? absolute(args.pstack) : join(ROOT, "upstream", "pstack");
+const T3_ADAPTER = args.adapter ? absolute(args.adapter) : join(ROOT, "adapters", "t3.md");
 const SKILLS = join(PSTACK, "skills");
 const OUT = join(ROOT, "plugins");
+const DIST = join(ROOT, "dist");
+const HARNESS_SKILL = "pstack-harness";
 const GUIDE = "docs/guide";
 const COMMAND = "node scripts/generate.mjs";
 const UPSTREAM_GITHUB = "https://github.com/cursor/plugins";
 const FORK_GITHUB = "https://github.com/msetsma/pstack";
 const LINK = /\]\(([^)\s]+)\)/g;
-const upstreamManifest = readFileSync(join(PSTACK, "plugin.json"));
+const upstreamManifest = () => readFileSync(join(PSTACK, "plugin.json"));
 
-const HARNESSES = [
+const HARNESSES = TEST_COPY ? [] : [
   {
     tree: "claude-code",
     label: "Claude Code",
     adapterSource: join(PSTACK, "docs/harness/claude-code.md"),
     adapterPath: "docs/harness/claude-code.md",
     extras: {},
-    manifests: () => ({ "plugin.json": upstreamManifest, ".claude-plugin/plugin.json": upstreamManifest }),
+    manifests: () => ({ "plugin.json": upstreamManifest(), ".claude-plugin/plugin.json": upstreamManifest() }),
   },
   {
     tree: "codex",
@@ -65,6 +76,17 @@ const TERMS = [
 ];
 const ROUTE_KEY = "Run another pstack skill";
 const SKILL_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+// The flat install drops the `pstack:` prefix, so a skill named like a built-in command or bundled skill of a
+// provider pstack is verified on would clash with it (docs/DECISIONS.md, decision 5).
+const RESERVED_NAMES = new Set([
+  // Claude Code
+  "add-dir", "agents", "bug", "clear", "code-review", "compact", "config", "context", "cost", "doctor", "exit", "export",
+  "help", "hooks", "ide", "init", "login", "logout", "loop", "mcp", "memory", "model", "permissions", "plugin",
+  "pr-comments", "release-notes", "resume", "review", "rewind", "run", "schedule", "security-review", "simplify",
+  "skills", "status", "statusline", "todos", "usage", "vim",
+  // Codex
+  "approvals", "diff", "feedback", "mention", "new", "quit", "undo",
+]);
 
 function walk(dir) {
   return readdirSync(dir).flatMap((name) => {
@@ -110,12 +132,17 @@ function lint(classes) {
     if (name !== skill) problems.push(`skills/${skill}/SKILL.md has name ${JSON.stringify(name ?? "")}, not its folder name ${skill}`);
     if (!SKILL_NAME.test(skill) || skill.length > 64) problems.push(`skills/${skill} is not lowercase words joined by hyphens, at most 64 characters`);
   }
-  for (const harness of HARNESSES) {
-    const adapter = readFileSync(harness.adapterSource, "utf8");
+  const adapters = [...HARNESSES.map(({ label, adapterSource }) => ({ label, source: adapterSource })), { label: "T3", source: T3_ADAPTER }];
+  for (const { label, source } of adapters) {
+    const adapter = readFileSync(source, "utf8");
     for (const [key, using] of users) {
-      if (!adapter.includes(key)) problems.push(`${harness.label} adapter has no row for ${key}, used by ${using.join(", ")}`);
+      if (!adapter.includes(key)) problems.push(`${label} adapter has no row for ${key}, used by ${using.join(", ")}`);
     }
   }
+  for (const skill of skills) {
+    if (RESERVED_NAMES.has(skill)) problems.push(`skills/${skill} clashes with a provider's built-in /${skill} once the pstack: prefix is gone`);
+  }
+  if (skills.includes(HARNESS_SKILL)) problems.push(`skills/${HARNESS_SKILL} clashes with the generated skill that holds the adapter and guide`);
   return problems;
 }
 
@@ -132,7 +159,7 @@ function has(files, path) {
 }
 
 function codexManifest(contentHash) {
-  const upstream = JSON.parse(upstreamManifest.toString("utf8"));
+  const upstream = JSON.parse(upstreamManifest().toString("utf8"));
   const manifest = {
     name: upstream.name,
     version: `${upstream.version}+codex.${contentHash}`,
@@ -210,6 +237,68 @@ function danglingLinks(harness, files) {
   return dangling;
 }
 
+// Where a pstack file lands in the flat install: skills keep their folder, and the rest moves into the harness skill.
+function flat(path) {
+  return path === "skills" || path.startsWith("skills/") ? path : `skills/${HARNESS_SKILL}/${path}`;
+}
+
+function harnessSkill() {
+  return `---
+name: ${HARNESS_SKILL}
+description: Shared files for the pstack skills in T3 Code, such as the T3 adapter, the guide, the README and the agent files. Other pstack skills link here. Use it only when one of them sends you to a file in it.
+---
+
+# pstack harness
+
+This skill holds the files that the other pstack skills share. It does no task of its own.
+
+- [The T3 adapter](t3.md) maps the Cursor names in pstack skills to T3 Code. Every pstack skill reads it once per session.
+- [The pstack README](../../README.md) and [the guide](../../${GUIDE}/README.md).
+- [The agent files](../../agents/), which a playbook gives a subagent to read.
+`;
+}
+
+// The flat `skills/` folder for `npx skills`. The CLI copies each skill's own folder only, so every link
+// that leaves a skill has to land in another shipped skill, and a link to anything else fails the build.
+function renderDist(classes) {
+  const copies = [...walk(SKILLS), ...walk(join(PSTACK, "agents")), ...walk(join(PSTACK, GUIDE)), join(PSTACK, "README.md"), join(PSTACK, "LICENSE")];
+  const files = new Map(copies.map((path) => [relative(PSTACK, path).split("\\").join("/"), file(path)]));
+  files.set(`skills/${HARNESS_SKILL}/SKILL.md`, { bytes: Buffer.from(harnessSkill()), executable: false });
+  files.set(`skills/${HARNESS_SKILL}/t3.md`, file(T3_ADAPTER));
+  const line =
+    `In T3 Code, read [the T3 adapter](../${HARNESS_SKILL}/t3.md) once per session before you follow this skill. ` +
+    `It maps the Cursor names in pstack skills to T3 Code.`;
+  for (const [skill, { wrap }] of classes) {
+    const entry = files.get(`skills/${skill}/SKILL.md`);
+    if (wrap) entry.bytes = Buffer.from(entry.bytes.toString("utf8").replace(/^(# .*)\n+/m, `$1\n\n${line}\n\n`));
+  }
+  const problems = [];
+  const out = new Map();
+  for (const [path, entry] of files) {
+    if (path.endsWith(".md")) {
+      const text = entry.bytes.toString("utf8").replace(LINK, (link, href) => {
+        const target = href.replace(/[#?].*/, "");
+        if (!target || target.startsWith("/") || /^[a-z][a-z0-9+.-]*:/i.test(target)) return link;
+        const suffix = href.slice(target.length);
+        const to = posix.join(posix.dirname(path), target).replace(/\/$/, "");
+        if (has(files, to)) {
+          const moved = posix.relative(posix.dirname(flat(path)), flat(to)) || ".";
+          return `](${moved}${target.endsWith("/") ? "/" : ""}${suffix})`;
+        }
+        if (!to.startsWith("../") && existsSync(join(PSTACK, to))) {
+          const kind = statSync(join(PSTACK, to)).isDirectory() ? "tree" : "blob";
+          return `](${UPSTREAM_GITHUB}/${kind}/main/pstack/${to}${suffix})`;
+        }
+        problems.push(`dist/${flat(path)} links to ${href}, which does not exist`);
+        return link;
+      });
+      entry.bytes = Buffer.from(text);
+    }
+    out.set(flat(path), entry);
+  }
+  return { files: out, problems };
+}
+
 function treeReadme() {
   const trees = HARNESSES.map((h) => `- \`${h.tree}/\`: ${h.label}. Adapter: \`${h.adapterPath}\`.`).join("\n");
   return `# Generated plugin trees
@@ -240,12 +329,12 @@ function checkDrift(rendered) {
   console.log("plugins/ is up to date.");
 }
 
-function write(rendered) {
-  rmSync(OUT, { recursive: true, force: true });
+function write(out, rendered) {
+  rmSync(out, { recursive: true, force: true });
   for (const [path, { bytes, executable }] of rendered) {
-    mkdirSync(dirname(join(OUT, path)), { recursive: true });
-    writeFileSync(join(OUT, path), bytes);
-    chmodSync(join(OUT, path), executable ? 0o755 : 0o644);
+    mkdirSync(dirname(join(out, path)), { recursive: true });
+    writeFileSync(join(out, path), bytes);
+    chmodSync(join(out, path), executable ? 0o755 : 0o644);
   }
 }
 
@@ -257,13 +346,19 @@ for (const harness of HARNESSES) {
   problems.push(...danglingLinks(harness, files));
   for (const [path, entry] of files) rendered.set(`${harness.tree}/${path}`, entry);
 }
+const dist = renderDist(classes);
+problems.push(...dist.problems);
 for (const problem of problems) console.log(`FAIL ${problem}`);
 if (problems.length > 0) process.exit(1);
 
-if (process.argv.includes("--check")) {
+const wrapped = [...classes.values()].filter(({ wrap }) => wrap).length;
+if (TEST_COPY) {
+  console.log(`${skills.length} skills pass the dist checks.`);
+} else if (args.check) {
   checkDrift(rendered);
 } else {
-  write(rendered);
-  const wrapped = [...classes.values()].filter(({ wrap }) => wrap).length;
-  console.log(`${HARNESSES.length} trees, ${skills.length} skills, ${wrapped} SKILL.md files with the adapter line`);
+  write(OUT, rendered);
+  // dist/ is not committed. Step 1b of docs/PLAN.md publishes it to the dist branch.
+  write(DIST, dist.files);
+  console.log(`${HARNESSES.length} trees and dist/, ${skills.length} skills, ${wrapped} SKILL.md files with the adapter line`);
 }
