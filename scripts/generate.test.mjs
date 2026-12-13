@@ -1,0 +1,69 @@
+// Each dist check in generate.mjs fails on a test copy of pstack built to trigger it.
+// Usage: node --test scripts/generate.test.mjs
+
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+const GENERATE = join(dirname(fileURLToPath(import.meta.url)), "generate.mjs");
+
+const skill = (name, body) => `---\nname: ${name}\ndescription: A test skill.\n---\n\n# ${name}\n\n${body}\n`;
+
+// A test copy that passes every check. Each case changes one file.
+const VALID = {
+  "pstack/skills/alpha/SKILL.md": skill("alpha", "Spawn a `Task`. See [the guide](../../docs/guide/README.md) and [beta](../beta/SKILL.md)."),
+  "pstack/skills/beta/SKILL.md": skill("beta", "No Cursor names here."),
+  "pstack/agents/poteto-agent.md": "# poteto-agent\n",
+  "pstack/docs/guide/README.md": "# Guide\n\nStart with [alpha](../../skills/alpha/SKILL.md).\n",
+  "pstack/README.md": "# pstack\n",
+  "pstack/LICENSE": "MIT\n",
+  "t3.md": "| `Task` | Your session's subagent tool. |\n",
+};
+
+function generate(changes) {
+  const dir = mkdtempSync(join(tmpdir(), "pstack-generate-"));
+  try {
+    for (const [path, text] of Object.entries({ ...VALID, ...changes })) {
+      mkdirSync(dirname(join(dir, path)), { recursive: true });
+      writeFileSync(join(dir, path), text);
+    }
+    const args = [GENERATE, "--pstack", join(dir, "pstack"), "--adapter", join(dir, "t3.md")];
+    const { status, stdout } = spawnSync(process.execPath, args, { encoding: "utf8" });
+    return { status, stdout };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test("a valid test copy passes", () => {
+  const { status, stdout } = generate({});
+  assert.equal(status, 0, stdout);
+});
+
+test("fails on a Cursor term with no adapter row", () => {
+  const { status, stdout } = generate({ "pstack/skills/beta/SKILL.md": skill("beta", "Ask with `AskQuestion`.") });
+  assert.equal(status, 1);
+  assert.match(stdout, /FAIL T3 adapter has no row for `AskQuestion`, used by beta/);
+});
+
+test("fails on a broken relative link", () => {
+  const { status, stdout } = generate({ "pstack/skills/beta/SKILL.md": skill("beta", "See [gone](../../docs/guide/gone.md).") });
+  assert.equal(status, 1);
+  assert.match(stdout, /FAIL dist\/skills\/beta\/SKILL\.md links to \.\.\/\.\.\/docs\/guide\/gone\.md, which does not exist/);
+});
+
+test("fails on a skill named like a provider's built-in command", () => {
+  const { status, stdout } = generate({ "pstack/skills/review/SKILL.md": skill("review", "Review the diff.") });
+  assert.equal(status, 1);
+  assert.match(stdout, /FAIL skills\/review clashes with a provider's built-in \/review/);
+});
+
+test("fails on a skill named like the generated harness skill", () => {
+  const { status, stdout } = generate({ "pstack/skills/pstack-harness/SKILL.md": skill("pstack-harness", "Mine.") });
+  assert.equal(status, 1);
+  assert.match(stdout, /FAIL skills\/pstack-harness clashes with the generated skill/);
+});
