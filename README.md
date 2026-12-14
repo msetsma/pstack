@@ -1,3 +1,5 @@
+<p><img src="docs/icon.png" alt="pstack icon" width="96" /></p>
+
 # pstack for Claude Code and Codex
 
 This repository packages [pstack](https://github.com/cursor/plugins/tree/main/pstack), by [poteto](https://x.com/poteto), for Claude Code and Codex. The skills are upstream's, unchanged. This repository adds a Codex adapter, a generator that builds one plugin per harness, and a weekly sync from upstream.
