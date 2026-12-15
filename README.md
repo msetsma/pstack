@@ -12,6 +12,15 @@ This fork is becoming a [T3 Code](https://t3.codes) package only. The Claude Cod
 
 ## Install
 
+### T3 Code (preview)
+
+```bash
+npx skills add msetsma/pstack#dist -g -a claude-code codex opencode antigravity --skill '*' -y
+npx skills update -g
+```
+
+This installs every skill into each provider's own skill folder from the `dist` branch, which CI rebuilds on every push to `main`. Remove the Claude Code and Codex plugins below first, so the same skills don't load twice. [PLAN.md](./docs/PLAN.md) step 1b tracks the checks still open for this install.
+
 ### Claude Code
 
 ```bash
@@ -56,6 +65,7 @@ The [Codex adapter](./adapters/codex.md) maps each Cursor name in the skills to 
 | `scripts/sync-upstream.mjs` | Replaces `upstream/pstack/` with upstream at a ref. |
 | `scripts/generate.mjs` | Builds `plugins/claude-code/` and `plugins/codex/`. |
 | `plugins/` | Generated plugin trees. Never edit them by hand. |
+| `scripts/publish-dist.sh` | Commits the generated `dist/` to the `dist` branch when it changed. `.github/workflows/publish-dist.yml` runs it on every push to `main`. |
 | `.claude-plugin/marketplace.json` | Claude Code marketplace. It points at `plugins/claude-code`. |
 | `.agents/plugins/marketplace.json` | Codex marketplace. It points at `plugins/codex`. |
 
