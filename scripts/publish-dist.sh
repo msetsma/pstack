@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publish dist/ to the dist branch that `npx skills add msetsma/pstack#dist` installs (docs/PLAN.md, step 1b).
+# Publish dist/ to the dist branch that `npx skills add msetsma/pstack-t3#dist` installs (docs/PLAN.md, step 1b).
 # Run `node scripts/generate.mjs` first. Commits only when dist/ changed, so `npx skills update -g`
 # sees a new commit exactly when a skill changed.
 # Usage: scripts/publish-dist.sh [remote]   (default remote: origin)

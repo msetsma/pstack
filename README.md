@@ -9,7 +9,7 @@ Read [upstream's README](./upstream/pstack/README.md) for what pstack does and h
 ## Install
 
 ```bash
-npx skills add msetsma/pstack#dist -g -a claude-code codex opencode antigravity --skill '*' -y
+npx skills add msetsma/pstack-t3#dist -g -a claude-code codex opencode antigravity --skill '*' -y
 npx skills update -g
 ```
 
