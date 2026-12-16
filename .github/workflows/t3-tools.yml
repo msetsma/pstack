@@ -75,7 +75,7 @@ jobs:
           sha=$(git -C t3code rev-parse HEAD)
           if [ "$STATUS" = "0" ] && [ ! -s report.md ]; then
             if [ -n "$number" ]; then
-              gh issue close "$number" --comment "T3 Code at \`${sha:0:7}\` declares every tool \`adapters/t3-tools.txt\` lists, and no other."
+              gh issue close "$number" --comment "T3 Code at \`${sha:0:7}\` declares every tool \`adapters/t3-tools.txt\` and \`adapters/t3-tools-skipped.txt\` list, and no other."
             fi
             exit 0
           fi

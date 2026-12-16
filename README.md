@@ -26,6 +26,7 @@ Skills have no plugin prefix, so you type `/poteto-mode` in every provider. [pst
 | `adapters/t3.md` | The T3 adapter. It maps each Cursor name in the skills to T3 Code. |
 | `overrides/` | T3 versions of upstream files, such as `skills/setup-pstack/SKILL.md`. Each replaces the upstream file at the same path in `dist/`. `overrides/pins.json` pins each one to the sha256 of the upstream file it replaced. |
 | `adapters/t3-tools.txt` | T3's tool names. The generator fails when `t3.md` names a T3 tool that is not in it. |
+| `adapters/t3-tools-skipped.txt` | T3 tools that no skill uses, each with the reason. The drift check does not report them as new. |
 | `scripts/sync-upstream.mjs` | Replaces `upstream/pstack/` with upstream at a ref. |
 | `scripts/generate.mjs` | Builds `dist/`, the flat `skills/` folder, and lints it. `dist/` is not committed. |
 | `scripts/t3-tools.mjs` | Reads T3 tool names from the adapter, `adapters/t3-tools.txt` and T3 Code's source. The generator and the drift check share it. |
@@ -46,7 +47,7 @@ The generator fails when a skill uses a Cursor name that `adapters/t3.md` has no
 
 Every Monday, the `sync upstream` workflow syncs, checks that `dist/` still builds, and opens or updates a PR on the `sync/upstream` branch. Merging it republishes the `dist` branch. For it to open PRs, turn on **Settings > Actions > General > Allow GitHub Actions to create and approve pull requests**.
 
-Every Monday, the `T3 tool drift` workflow checks the T3 tools named here against T3 Code's `main` branch. It keeps one open issue, titled `T3 tool drift`. The issue lists each row that names a tool T3 dropped, and new T3 tools to consider. The workflow closes the issue once nothing is left to report. To check against a local T3 Code checkout, run `node scripts/check-t3-tools.mjs --t3code <dir>`.
+Every Monday, the `T3 tool drift` workflow checks the T3 tools named here against T3 Code's `main` branch. It keeps one open issue, titled `T3 tool drift`. The issue lists each row that names a tool T3 dropped, and new T3 tools to consider. A new tool goes in `adapters/t3-tools.txt`, with a row in `adapters/t3.md`, when a skill uses it. Otherwise it goes in `adapters/t3-tools-skipped.txt` with the reason. The workflow closes the issue once nothing is left to report. To check against a local T3 Code checkout, run `node scripts/check-t3-tools.mjs --t3code <dir>`.
 
 ## License
 

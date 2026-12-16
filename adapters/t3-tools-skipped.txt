@@ -1,0 +1,23 @@
+# T3 Code tools that no pstack skill uses, one name per line, with the reason above each.
+# scripts/check-t3-tools.mjs does not report these as new. It reports one as stale once T3 drops it.
+# A tool moves to adapters/t3-tools.txt when a skill starts using it.
+# Triaged against pingdotgg/t3code 199e6c6 on 2026-12-16.
+
+# Sends feedback about T3 Code itself to the T3 team, and only while the user has agent feedback on. No pstack step reports on T3.
+t3_feedback
+
+# Hidden from threads: only outside clients and the CLI get it, and only when the user asks for a force stop.
+# A seat that a swarm or an arena no longer needs stops with task_cancel, as the tool's own description says.
+t3_thread_force_stop
+
+# Offered only to a linked environment during a handoff. Moving a thread uses t3_thread_handoff, which the adapter maps.
+t3_thread_import
+
+# Phone Home Screen widgets for the T3 Code mobile app. No pstack skill shows output there.
+t3_widget_delete
+t3_widget_list
+t3_widget_set
+
+# Hidden from threads: an agent in a thread reaches T3 workflows through the `t3` CLI, not this tool.
+# Step 7 of docs/PLAN.md must drive workflow runs that way. Move this tool only if T3 offers it to threads.
+t3_workflow
