@@ -9,20 +9,14 @@ permissions:
   contents: read
 
 jobs:
-  generated-trees:
+  dist:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - name: Generated plugin trees match upstream/pstack and adapters/
+      - name: dist/ builds from upstream/pstack and adapters/t3.md
         run: node scripts/generate.mjs --check
       - name: Generator checks fail on their test copies
         run: node --test scripts/generate.test.mjs
-      - name: Manifests parse
-        run: |
-          for f in .claude-plugin/marketplace.json .agents/plugins/marketplace.json \
-                   plugins/claude-code/.claude-plugin/plugin.json plugins/codex/.codex-plugin/plugin.json; do
-            node -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))' "$f"
-          done
