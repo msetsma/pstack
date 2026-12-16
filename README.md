@@ -24,6 +24,7 @@ Skills have no plugin prefix, so you type `/poteto-mode` in every provider. [pst
 | `upstream/pstack/` | A verbatim copy of `cursor/plugins/pstack`. Never edit it by hand. |
 | `upstream/UPSTREAM` | The upstream commit that `upstream/pstack/` matches. |
 | `adapters/t3.md` | The T3 adapter. It maps each Cursor name in the skills to T3 Code. |
+| `overrides/` | T3 versions of upstream files, such as `skills/setup-pstack/SKILL.md`. Each replaces the upstream file at the same path in `dist/`. `overrides/pins.json` pins each one to the sha256 of the upstream file it replaced. |
 | `adapters/t3-tools.txt` | T3's tool names. The generator fails when `t3.md` names a T3 tool that is not in it. |
 | `scripts/sync-upstream.mjs` | Replaces `upstream/pstack/` with upstream at a ref. |
 | `scripts/generate.mjs` | Builds `dist/`, the flat `skills/` folder, and lints it. `dist/` is not committed. |
@@ -39,7 +40,7 @@ node scripts/generate.mjs
 node scripts/generate.mjs --check     # what CI runs. It writes nothing
 ```
 
-The generator fails when a skill uses a Cursor name that `adapters/t3.md` has no row for, and when `t3.md` names a T3 tool that `adapters/t3-tools.txt` doesn't list. Fix the adapter or the list, then generate again.
+The generator fails when a skill uses a Cursor name that `adapters/t3.md` has no row for, and when `t3.md` names a T3 tool that `adapters/t3-tools.txt` doesn't list. Fix the adapter or the list, then generate again. It also fails when upstream changes a file that `overrides/` replaces. Carry the change into the override, then set its pin to the hash the error names.
 
 Every Monday, the `sync upstream` workflow syncs, checks that `dist/` still builds, and opens or updates a PR on the `sync/upstream` branch. Merging it republishes the `dist` branch. For it to open PRs, turn on **Settings > Actions > General > Allow GitHub Actions to create and approve pull requests**.
 
