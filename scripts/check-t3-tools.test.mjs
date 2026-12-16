@@ -167,3 +167,18 @@ test("an override's first table column is checked", () => {
   assert.equal(status, 1);
   assert.match(stdout, /- `watch_pull_requests`, named by:\n {2}- `overrides\/skills\/babysit\/SKILL\.md:3`/);
 });
+
+test("a tool in the skipped list is not new", () => {
+  const { status, stdout, stderr } = check({
+    t3code: { [PREVIEW]: 'Tool.make("preview_open", {\nTool.make("preview_close", {' },
+    repo: { "adapters/t3-tools-skipped.txt": "# Skipped: no skill uses it.\npreview_close\n" },
+  });
+  assert.equal(status, 0, stdout + stderr);
+  assert.equal(stdout, "");
+});
+
+test("a skipped entry T3 dropped is stale", () => {
+  const { status, stdout } = check({ repo: { "adapters/t3-tools-skipped.txt": "# Skipped\nt3_gone\n" } });
+  assert.equal(status, 1);
+  assert.match(stdout, /## Stale list entries[\s\S]*`adapters\/t3-tools-skipped\.txt` lists these[\s\S]*- `t3_gone`/);
+});
