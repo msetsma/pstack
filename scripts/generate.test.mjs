@@ -21,7 +21,13 @@ const VALID = {
   "pstack/docs/guide/README.md": "# Guide\n\nStart with [alpha](../../skills/alpha/SKILL.md).\n",
   "pstack/README.md": "# pstack\n",
   "pstack/LICENSE": "MIT\n",
-  "t3.md": "| `Task` | Your session's subagent tool. |\n",
+  "t3.md": [
+    "| `Task` | Your session's subagent tool. |",
+    "| `file_attachments` | List the paths in the brief. |",
+    "| Wait for a PR | Call `watch_pull_request`, or drive a browser with `preview_*`. |",
+    "",
+  ].join("\n"),
+  "t3-tools.txt": "# T3 tools\nwatch_pull_request\npreview_open\n",
 };
 
 function generate(changes) {
@@ -66,4 +72,16 @@ test("fails on a skill named like the generated harness skill", () => {
   const { status, stdout } = generate({ "pstack/skills/pstack-harness/SKILL.md": skill("pstack-harness", "Mine.") });
   assert.equal(status, 1);
   assert.match(stdout, /FAIL skills\/pstack-harness clashes with the generated skill/);
+});
+
+test("fails on a T3 tool name that does not exist", () => {
+  const { status, stdout } = generate({ "t3.md": `${VALID["t3.md"]}| Read a PR | \`pull_request_reed\`. |\n` });
+  assert.equal(status, 1);
+  assert.match(stdout, /FAIL T3 adapter names `pull_request_reed`, which is not in t3-tools\.txt/);
+});
+
+test("fails on a T3 tool family with no tool in it", () => {
+  const { status, stdout } = generate({ "t3.md": `${VALID["t3.md"]}| Drive a simulator | \`device_*\`. |\n` });
+  assert.equal(status, 1);
+  assert.match(stdout, /FAIL T3 adapter names `device_\*`, which is not in t3-tools\.txt/);
 });
