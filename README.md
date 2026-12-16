@@ -28,6 +28,8 @@ Skills have no plugin prefix, so you type `/poteto-mode` in every provider. [pst
 | `adapters/t3-tools.txt` | T3's tool names. The generator fails when `t3.md` names a T3 tool that is not in it. |
 | `scripts/sync-upstream.mjs` | Replaces `upstream/pstack/` with upstream at a ref. |
 | `scripts/generate.mjs` | Builds `dist/`, the flat `skills/` folder, and lints it. `dist/` is not committed. |
+| `scripts/t3-tools.mjs` | Reads T3 tool names from the adapter, `adapters/t3-tools.txt` and T3 Code's source. The generator and the drift check share it. |
+| `scripts/check-t3-tools.mjs` | Compares the tools the adapter, `overrides/` and `t3-tools.txt` name with the tools a T3 Code checkout declares. `.github/workflows/t3-tools.yml` runs it weekly and keeps one issue with its report. |
 | `scripts/publish-dist.sh` | Commits the generated `dist/` to the `dist` branch when it changed. `.github/workflows/publish-dist.yml` runs it on every push to `main`. |
 
 `upstream/pstack/` stays verbatim. The generated `dist/` output may differ from upstream's own harness output.
@@ -43,6 +45,8 @@ node scripts/generate.mjs --check     # what CI runs. It writes nothing
 The generator fails when a skill uses a Cursor name that `adapters/t3.md` has no row for, and when `t3.md` names a T3 tool that `adapters/t3-tools.txt` doesn't list. Fix the adapter or the list, then generate again. It also fails when upstream changes a file that `overrides/` replaces. Carry the change into the override, then set its pin to the hash the error names.
 
 Every Monday, the `sync upstream` workflow syncs, checks that `dist/` still builds, and opens or updates a PR on the `sync/upstream` branch. Merging it republishes the `dist` branch. For it to open PRs, turn on **Settings > Actions > General > Allow GitHub Actions to create and approve pull requests**.
+
+Every Monday, the `T3 tool drift` workflow checks the T3 tools named here against T3 Code's `main` branch. It keeps one open issue, titled `T3 tool drift`. The issue lists each row that names a tool T3 dropped, and new T3 tools to consider. The workflow closes the issue once nothing is left to report. To check against a local T3 Code checkout, run `node scripts/check-t3-tools.mjs --t3code <dir>`.
 
 ## License
 

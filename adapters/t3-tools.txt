@@ -99,7 +99,7 @@ unwatch_pull_request
 watch_pull_request
 write_pull_request_guides
 
-# Not T3's own: Antigravity's bridge to T3's tools (docs/PLAN.md, open checks).
+# Antigravity's bridge to T3's other tools (docs/PLAN.md, open checks). T3 declares both in apps/server/src/mcp/McpToolExposure.ts.
 tool_call
 tool_search
 
