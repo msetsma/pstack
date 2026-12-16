@@ -40,7 +40,7 @@ A scripted check runs in CI or from `node scripts/generate.mjs --check`. A manua
 4. **PR loop.** Override babysit, shipping and opening-a-PR so PR waits use `watch_pull_request`, status uses `pull_request_read`, and CI uses `ci_logs` and `ci_rerun`. No polling loops.
    Check: on a real PR, babysit registers a watch, ends its turn, wakes on a check result, and never merges without approval.
 
-5. **Delegation.** Run arena, interrogate and swarm seats as a Claude workflow when the thread runs ultracode. Otherwise follow [decision 14](DECISIONS.md): the provider's subagent tool for a same-provider seat that doesn't edit, and `delegate_task` for another provider or for edits, with `isolation: "worktree"`. Group the run's threads with `t3_thread_group`. Apply the deep-mode policy from setup.
+5. **Delegation.** Run arena, interrogate and swarm seats as a Claude workflow when the thread runs ultracode. A workflow subagent can call T3 tools, so a panel that mixes vendors stays in one workflow: a seat on another provider, or one that edits, is started from its workflow agent with `delegate_task`. Otherwise follow [decision 14](DECISIONS.md): the provider's subagent tool for a same-provider seat that doesn't edit, and `delegate_task` for another provider or for edits, with `isolation: "worktree"`. Group the run's threads with `t3_thread_group`. Apply the deep-mode policy from setup.
    Check: one swarm run's editing children are visible threads, each on its own branch from the expected commit. A heavy-role child gets ultracode only when the parent has it on.
 
 6. **Continuity.** Session pickup, recall and the show-me-your-work audit use `t3_thread_search` and `t3_thread_read`. Worktree cleanup keeps worktrees T3 manages for a live thread.
