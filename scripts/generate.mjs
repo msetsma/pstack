@@ -121,7 +121,7 @@ function lint(classes) {
   for (const [key, using] of users) {
     if (!adapter.includes(key)) problems.push(`T3 adapter has no row for ${key}, used by ${using.join(", ")}`);
   }
-  problems.push(...unknownTools(adapter));
+  problems.push(...unknownTools(adapter, { cursorColumn: true }));
   for (const [path, entry] of overrides.files) {
     problems.push(...unknownTools(entry.bytes.toString("utf8")).map((problem) => problem.replace("T3 adapter", `overrides/${path}`)));
   }
@@ -133,12 +133,12 @@ function lint(classes) {
   return problems;
 }
 
-// Every T3 tool the adapter names must be in T3's tool list. The first cell of a table row holds a Cursor
-// name, such as `file_attachments`, so only the rest of the adapter is checked.
-function unknownTools(adapter) {
+// Every T3 tool the adapter or an override names must be in T3's tool list. The first cell of an adapter table row
+// holds a Cursor name, such as `file_attachments`, so the adapter is checked without it.
+function unknownTools(adapter, { cursorColumn = false } = {}) {
   const { tools, notTools } = readToolList(T3_TOOLS);
   const known = new Set([...tools, ...notTools]);
-  return [...namedTools(adapter)].filter((name) => !exists(name, known)).map((name) => `T3 adapter names \`${name}\`, which is not in t3-tools.txt`);
+  return [...namedTools(adapter, { cursorColumn })].filter((name) => !exists(name, known)).map((name) => `T3 adapter names \`${name}\`, which is not in t3-tools.txt`);
 }
 
 // Each override is pinned to the sha256 of the upstream file it replaces. When upstream changes that file, the

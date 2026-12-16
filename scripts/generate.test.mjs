@@ -133,3 +133,15 @@ test("fails on an override that names a T3 tool that does not exist", () => {
   assert.equal(status, 1);
   assert.match(stdout, /FAIL overrides\/skills\/beta\/SKILL\.md names `watch_pull_requests`, which is not in t3-tools\.txt/);
 });
+
+test("fails on an override table that names a T3 tool that does not exist in its first column", () => {
+  const { status, stdout } = generate(
+    {
+      "overrides/skills/beta/SKILL.md": skill("beta", "| `watch_pull_requests` | Wait for the PR. |"),
+      "overrides/pins.json": PIN(sha256(VALID["pstack/skills/beta/SKILL.md"])),
+    },
+    { overrides: true },
+  );
+  assert.equal(status, 1);
+  assert.match(stdout, /FAIL overrides\/skills\/beta\/SKILL\.md names `watch_pull_requests`, which is not in t3-tools\.txt/);
+});

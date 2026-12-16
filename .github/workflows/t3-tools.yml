@@ -24,6 +24,10 @@ concurrency:
 jobs:
   drift:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        # bash -eo pipefail: a failed command anywhere in a pipe fails the step.
+        shell: bash
     steps:
       - uses: actions/checkout@v5
       - uses: actions/checkout@v5
@@ -33,33 +37,50 @@ jobs:
           path: t3code
           sparse-checkout: |
             apps/server/src/mcp
-            packages/shared/src
+            packages/shared
       - uses: actions/setup-node@v5
         with:
           node-version: 22
       - name: Compare tool names
         id: check
+        # Exit 0: nothing broken, maybe new tools. Exit 1: a broken row or list entry. Anything else means the
+        # check could not run, so the job fails here and no issue changes.
         run: |
-          set +e
-          node scripts/check-t3-tools.mjs --t3code t3code > report.md
-          echo "status=$?" >> "$GITHUB_OUTPUT"
+          status=0
+          node scripts/check-t3-tools.mjs --t3code t3code > report.md || status=$?
           cat report.md
+          case "$status" in
+            0|1) echo "status=$status" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::The drift check could not run (exit $status). No issue was changed."; exit 1 ;;
+          esac
       - name: Open, update or close the drift issue
         env:
           GH_TOKEN: ${{ github.token }}
           STATUS: ${{ steps.check.outputs.status }}
+        # The workflow owns only open issues that carry its label and marker and that github-actions opened, so a
+        # contributor's issue with the same title is never edited or closed.
         run: |
           title="T3 tool drift"
-          number=$(gh issue list --state open --search "in:title \"$title\"" --json number,title \
-            --jq ".[] | select(.title == \"$title\") | .number" | head -n 1)
-          if [ ! -s report.md ]; then
+          label="t3-tool-drift"
+          marker="<!-- pstack:t3-tool-drift -->"
+          gh label create "$label" --color FBCA04 --description "Opened by the T3 tool drift workflow" --force
+          numbers=$(gh issue list --state open --label "$label" --author "app/github-actions" --limit 200 --json number,body \
+            --jq "[.[] | select(.body | contains(\"$marker\")) | .number] | sort | map(tostring) | join(\" \")")
+          read -r -a found <<< "$numbers"
+          number="${found[0]:-}"
+          # More than one is a leftover from a failed run. Keep the oldest and close the rest as duplicates.
+          for extra in "${found[@]:1}"; do
+            gh issue close "$extra" --reason "not planned" --comment "Duplicate of #$number."
+          done
+          sha=$(git -C t3code rev-parse HEAD)
+          if [ "$STATUS" = "0" ] && [ ! -s report.md ]; then
             if [ -n "$number" ]; then
-              gh issue close "$number" --comment "T3 Code at \`$(git -C t3code rev-parse --short HEAD)\` declares every tool \`adapters/t3-tools.txt\` lists, and no other."
+              gh issue close "$number" --comment "T3 Code at \`${sha:0:7}\` declares every tool \`adapters/t3-tools.txt\` lists, and no other."
             fi
             exit 0
           fi
-          sha=$(git -C t3code rev-parse HEAD)
           {
+            echo "$marker"
             echo "Checked against pingdotgg/t3code@${sha} by [this run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})."
             if [ "$STATUS" != "0" ]; then
               echo
@@ -71,5 +92,5 @@ jobs:
           if [ -n "$number" ]; then
             gh issue edit "$number" --body-file body.md
           else
-            gh issue create --title "$title" --body-file body.md
+            gh issue create --title "$title" --label "$label" --body-file body.md
           fi
