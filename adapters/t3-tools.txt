@@ -102,3 +102,6 @@ write_pull_request_guides
 # Not T3's own: Antigravity's bridge to T3's tools (docs/PLAN.md, open checks).
 tool_call
 tool_search
+
+# Not tools: option ids that orchestrator_capabilities returns, which the adapter and overrides name.
+thought_level

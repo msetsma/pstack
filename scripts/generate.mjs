@@ -4,15 +4,16 @@
 // The dist output may differ from upstream's own harness output (docs/DECISIONS.md, decision 10).
 // Usage: node scripts/generate.mjs           build and lint dist/, then write it
 //        node scripts/generate.mjs --check   build and lint dist/, write nothing
-//        node scripts/generate.mjs --pstack <dir> --adapter <file>   lint the dist output of a test copy, write nothing
+//        node scripts/generate.mjs --pstack <dir> --adapter <file> [--overrides <dir>]   lint the dist output of a test copy, write nothing
 
+import { createHash } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, posix, relative, resolve as absolute } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 const { values: args } = parseArgs({
-  options: { check: { type: "boolean" }, pstack: { type: "string" }, adapter: { type: "string" } },
+  options: { check: { type: "boolean" }, pstack: { type: "string" }, adapter: { type: "string" }, overrides: { type: "string" } },
 });
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 // A test copy (--pstack) writes nothing.
@@ -21,6 +22,10 @@ const PSTACK = TEST_COPY ? absolute(args.pstack) : join(ROOT, "upstream", "pstac
 const T3_ADAPTER = args.adapter ? absolute(args.adapter) : join(ROOT, "adapters", "t3.md");
 // The T3 tool names the adapter may use. It sits next to the adapter, so a test copy brings its own.
 const T3_TOOLS = join(dirname(T3_ADAPTER), "t3-tools.txt");
+// Files that replace an upstream file in dist, at the same pstack-relative path (docs/DECISIONS.md, decision 4).
+// A test copy uses no overrides unless it passes its own.
+const OVERRIDES = args.overrides ? absolute(args.overrides) : TEST_COPY ? undefined : join(ROOT, "overrides");
+const PINS = "pins.json";
 const SKILLS = join(PSTACK, "skills");
 const DIST = join(ROOT, "dist");
 const HARNESS_SKILL = "pstack-harness";
@@ -117,6 +122,10 @@ function lint(classes) {
     if (!adapter.includes(key)) problems.push(`T3 adapter has no row for ${key}, used by ${using.join(", ")}`);
   }
   problems.push(...unknownTools(adapter));
+  for (const [path, entry] of overrides.files) {
+    problems.push(...unknownTools(entry.bytes.toString("utf8")).map((problem) => problem.replace("T3 adapter", `overrides/${path}`)));
+  }
+  problems.push(...overrides.problems);
   for (const skill of skills) {
     if (RESERVED_NAMES.has(skill)) problems.push(`skills/${skill} clashes with a provider's built-in /${skill} once the pstack: prefix is gone`);
   }
@@ -132,6 +141,35 @@ function unknownTools(adapter) {
   const named = new Set([...t3Text.matchAll(TOOL_NAME)].map(([, name]) => name));
   const exists = (name) => (name.endsWith("_*") ? known.some((tool) => tool.startsWith(name.slice(0, -1))) : known.includes(name));
   return [...named].filter((name) => !exists(name)).map((name) => `T3 adapter names \`${name}\`, which is not in t3-tools.txt`);
+}
+
+// Each override is pinned to the sha256 of the upstream file it replaces. When upstream changes that file, the
+// build fails until someone carries the change into the override and updates the pin.
+function readOverrides() {
+  const files = new Map();
+  const problems = [];
+  if (!OVERRIDES || !existsSync(OVERRIDES)) return { files, problems };
+  const pinsPath = join(OVERRIDES, PINS);
+  const pins = existsSync(pinsPath) ? JSON.parse(readFileSync(pinsPath, "utf8")) : {};
+  for (const path of walk(OVERRIDES).map((full) => relative(OVERRIDES, full).split("\\").join("/")).filter((path) => path !== PINS)) {
+    files.set(path, file(join(OVERRIDES, path)));
+    const upstream = join(PSTACK, path);
+    if (!existsSync(upstream)) {
+      problems.push(`overrides/${path} replaces upstream/pstack/${path}, which does not exist`);
+    } else if (!pins[path]) {
+      problems.push(`overrides/${path} has no pin in overrides/${PINS}. Pin it to ${sha256(upstream)}`);
+    } else if (pins[path] !== sha256(upstream)) {
+      problems.push(`upstream/pstack/${path} changed since overrides/${path} was written. Carry the change into the override, then pin it to ${sha256(upstream)}`);
+    }
+  }
+  for (const path of Object.keys(pins)) {
+    if (!files.has(path)) problems.push(`overrides/${PINS} pins ${path}, which has no override`);
+  }
+  return { files, problems };
+}
+
+function sha256(path) {
+  return createHash("sha256").update(readFileSync(path)).digest("hex");
 }
 
 function has(files, path) {
@@ -164,6 +202,7 @@ This skill holds the files that the other pstack skills share. It does no task o
 function renderDist(classes) {
   const copies = [...walk(SKILLS), ...walk(join(PSTACK, "agents")), ...walk(join(PSTACK, GUIDE)), join(PSTACK, "README.md"), join(PSTACK, "LICENSE")];
   const files = new Map(copies.map((path) => [relative(PSTACK, path).split("\\").join("/"), file(path)]));
+  for (const [path, entry] of overrides.files) files.set(path, { ...entry });
   files.set(`skills/${HARNESS_SKILL}/SKILL.md`, { bytes: Buffer.from(harnessSkill()), executable: false });
   files.set(`skills/${HARNESS_SKILL}/t3.md`, file(T3_ADAPTER));
   const line =
@@ -209,6 +248,7 @@ function write(out, rendered) {
   }
 }
 
+const overrides = readOverrides();
 const classes = new Map(skills.map((skill) => [skill, classify(skill)]));
 const dist = renderDist(classes);
 const problems = [...lint(classes), ...dist.problems];

@@ -3,6 +3,7 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -30,7 +31,9 @@ const VALID = {
   "t3-tools.txt": "# T3 tools\nwatch_pull_request\npreview_open\n",
 };
 
-function generate(changes) {
+const sha256 = (text) => createHash("sha256").update(text).digest("hex");
+
+function generate(changes, { overrides = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "pstack-generate-"));
   try {
     for (const [path, text] of Object.entries({ ...VALID, ...changes })) {
@@ -38,6 +41,7 @@ function generate(changes) {
       writeFileSync(join(dir, path), text);
     }
     const args = [GENERATE, "--pstack", join(dir, "pstack"), "--adapter", join(dir, "t3.md")];
+    if (overrides) args.push("--overrides", join(dir, "overrides"));
     const { status, stdout } = spawnSync(process.execPath, args, { encoding: "utf8" });
     return { status, stdout };
   } finally {
@@ -84,4 +88,48 @@ test("fails on a T3 tool family with no tool in it", () => {
   const { status, stdout } = generate({ "t3.md": `${VALID["t3.md"]}| Drive a simulator | \`device_*\`. |\n` });
   assert.equal(status, 1);
   assert.match(stdout, /FAIL T3 adapter names `device_\*`, which is not in t3-tools\.txt/);
+});
+
+const OVERRIDE = skill("beta", "The T3 version. Call `watch_pull_request`.");
+const PIN = (hash) => JSON.stringify({ "skills/beta/SKILL.md": hash });
+
+test("a pinned override passes", () => {
+  const { status, stdout } = generate(
+    { "overrides/skills/beta/SKILL.md": OVERRIDE, "overrides/pins.json": PIN(sha256(VALID["pstack/skills/beta/SKILL.md"])) },
+    { overrides: true },
+  );
+  assert.equal(status, 0, stdout);
+});
+
+test("fails when upstream changed a file since its override was pinned", () => {
+  const { status, stdout } = generate(
+    { "overrides/skills/beta/SKILL.md": OVERRIDE, "overrides/pins.json": PIN(sha256("an older upstream")) },
+    { overrides: true },
+  );
+  assert.equal(status, 1);
+  assert.match(stdout, /FAIL upstream\/pstack\/skills\/beta\/SKILL\.md changed since overrides\/skills\/beta\/SKILL\.md was written/);
+});
+
+test("fails on an override with no pin", () => {
+  const { status, stdout } = generate({ "overrides/skills/beta/SKILL.md": OVERRIDE, "overrides/pins.json": "{}" }, { overrides: true });
+  assert.equal(status, 1);
+  assert.match(stdout, /FAIL overrides\/skills\/beta\/SKILL\.md has no pin in overrides\/pins\.json/);
+});
+
+test("fails on an override of a file upstream does not have", () => {
+  const { status, stdout } = generate({ "overrides/skills/gamma/SKILL.md": OVERRIDE, "overrides/pins.json": "{}" }, { overrides: true });
+  assert.equal(status, 1);
+  assert.match(stdout, /FAIL overrides\/skills\/gamma\/SKILL\.md replaces upstream\/pstack\/skills\/gamma\/SKILL\.md, which does not exist/);
+});
+
+test("fails on an override that names a T3 tool that does not exist", () => {
+  const { status, stdout } = generate(
+    {
+      "overrides/skills/beta/SKILL.md": skill("beta", "Call `watch_pull_requests`."),
+      "overrides/pins.json": PIN(sha256(VALID["pstack/skills/beta/SKILL.md"])),
+    },
+    { overrides: true },
+  );
+  assert.equal(status, 1);
+  assert.match(stdout, /FAIL overrides\/skills\/beta\/SKILL\.md names `watch_pull_requests`, which is not in t3-tools\.txt/);
 });

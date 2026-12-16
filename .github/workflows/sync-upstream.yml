@@ -25,7 +25,8 @@ jobs:
         run: node scripts/sync-upstream.mjs "${{ inputs.ref || 'main' }}"
       - name: Check that dist/ still builds
         id: generate
-        # A new Cursor term with no adapter row fails here. The PR still opens, with the failure in its body.
+        # A new Cursor term with no adapter row, or an upstream change to an overridden file, fails here.
+        # The PR still opens, with the failure in its body.
         run: |
           set +e
           node scripts/generate.mjs --check > generate.log 2>&1
@@ -50,7 +51,7 @@ jobs:
             echo "Syncs \`upstream/pstack\` to cursor/plugins@${sha}. Merging it republishes the \`dist\` branch."
             echo
             if [ "${{ steps.generate.outputs.status }}" != "0" ]; then
-              echo "**The generator failed.** Add the missing rows to \`adapters/t3.md\` and push to this branch."
+              echo "**The generator failed.** Fix what the log below names, in \`adapters/t3.md\` or \`overrides/\`, and push to this branch."
               echo
             fi
             echo '```'; cat generate.log; echo '```'
