@@ -26,7 +26,7 @@ Open a todolist with one entry per phase before launching anything.
 
 Start all N workers as general-purpose agents on the step 3 model, as the Seats section of the T3 adapter says, every one before you wait on any. A worker that writes is a seat that edits, so it gets its own worktree and shows as its own thread. A worker that checks out the SHAs it verifies or measures changes its checkout, so it gets one too. A worker that only reads runs without one.
 
-A worker's worktree starts at your current commit. When a worker must start from another branch or commit, name it in the brief as the one to check out first.
+Before you start any worker, resolve its base to an exact SHA with `git rev-parse <base>^{commit}`, and name that SHA in the brief. A worker's worktree starts at your current commit, so a worker that writes first runs `git switch -c <run>-<n> <sha>` with its own branch name, then confirms `git rev-parse HEAD` prints `<sha>`. Two workers never share a branch. A worker that only verifies or measures may check out each named SHA detached.
 
 Every brief stands alone. Include the goal, scope, exact slice or race arm, how to verify, and what to report. Reports use `PASS`, `ISSUES`, or `BLOCKED` with evidence. A worker that can prove a defect reports `ISSUES` and lists every issue it can prove, not only the first.
 

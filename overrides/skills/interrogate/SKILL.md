@@ -14,7 +14,17 @@ The scope is what the user names. Otherwise it is the branch diff from its merge
 
 ## Fan out
 
-Run Phase A steps 3 and 4 and Phase B of the **arena** skill, with four changes. Read the `interrogate reviewers` line in `~/.pstack/models.md` in place of `arena runners`. Each adversary writes repros, so it is a seat that edits and gets its own worktree from the Seats section of the T3 adapter. A new worktree leaves out uncommitted edits, so commit the scope's uncommitted changes to a local scratch branch first, and name that commit in each brief as the one to check out. Start each adversary as a general-purpose agent. In place of the arena task and rationale, give each adversary the scope, the intent, and this brief:
+Run Phase A steps 3 and 4 and Phase B of the **arena** skill, with four changes. Read the `interrogate reviewers` line in `~/.pstack/models.md` in place of `arena runners`. Each adversary writes repros, so it is a seat that edits and gets its own worktree from the Seats section of the T3 adapter. A new worktree leaves out uncommitted edits, so snapshot them into a commit without touching your branch, index or working tree. Run this from the repo root, with `<id>` a name for this run:
+
+```sh
+idx=$(mktemp) && cp "$(git rev-parse --git-path index)" "$idx"
+GIT_INDEX_FILE="$idx" git add -A
+tree=$(GIT_INDEX_FILE="$idx" git write-tree) && rm "$idx"
+snap=$(git commit-tree -p HEAD -m "interrogate snapshot" "$tree")
+git update-ref refs/pstack/scratch/<id> "$snap"
+```
+
+`git add -A` takes untracked files too, except those `.gitignore` covers. Name `$snap` in each brief. Each adversary runs `git switch -c <id>-<seat> <snap>` in its worktree first and confirms `git rev-parse HEAD` prints `$snap`. Every worktree of the repo sees the ref. Delete it with `git update-ref -d refs/pstack/scratch/<id>` once every adversary has reported. Start each adversary as a general-purpose agent. In place of the arena task and rationale, give each adversary the scope, the intent, and this brief:
 
 > Break this change. Prove each finding with a run against the real code, such as a failing test, a repro script, or command output that shows the wrong behavior. For a design or plan, run a prototype or probe the current tree. Keep repros in your own worktree. Report each finding with a title, the exact command, the output it printed, and the output the intent requires. Leave out anything you did not run. That covers style, naming, structure, and risks that need a future change to matter. No findings is a valid result.
 
