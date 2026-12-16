@@ -15,10 +15,10 @@ import { parseArgs } from "node:util";
 import { exists, namedTools, readToolList } from "./t3-tools.mjs";
 
 const { values: args } = parseArgs({
-  options: { check: { type: "boolean" }, pstack: { type: "string" }, adapter: { type: "string" }, overrides: { type: "string" } },
+  options: { check: { type: "boolean" }, pstack: { type: "string" }, adapter: { type: "string" }, overrides: { type: "string" }, out: { type: "string" } },
 });
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-// A test copy (--pstack) writes nothing.
+// A test copy (--pstack) writes nothing, unless --out names a folder for its dist.
 const TEST_COPY = args.pstack !== undefined;
 const PSTACK = TEST_COPY ? absolute(args.pstack) : join(ROOT, "upstream", "pstack");
 const T3_ADAPTER = args.adapter ? absolute(args.adapter) : join(ROOT, "adapters", "t3.md");
@@ -29,7 +29,7 @@ const T3_TOOLS = join(dirname(T3_ADAPTER), "t3-tools.txt");
 const OVERRIDES = args.overrides ? absolute(args.overrides) : TEST_COPY ? undefined : join(ROOT, "overrides");
 const PINS = "pins.json";
 const SKILLS = join(PSTACK, "skills");
-const DIST = join(ROOT, "dist");
+const DIST = args.out ? absolute(args.out) : join(ROOT, "dist");
 const HARNESS_SKILL = "pstack-harness";
 const GUIDE = "docs/guide";
 const UPSTREAM_GITHUB = "https://github.com/cursor/plugins";
@@ -200,7 +200,8 @@ This skill holds the files that the other pstack skills share. It does no task o
 function renderDist(classes) {
   const copies = [...walk(SKILLS), ...walk(join(PSTACK, "agents")), ...walk(join(PSTACK, GUIDE)), join(PSTACK, "README.md"), join(PSTACK, "LICENSE")];
   const files = new Map(copies.map((path) => [relative(PSTACK, path).split("\\").join("/"), file(path)]));
-  for (const [path, entry] of overrides.files) files.set(path, { ...entry });
+  // An override replaces the text, not the mode: a script stays executable when upstream ships it so.
+  for (const [path, entry] of overrides.files) files.set(path, { ...entry, executable: entry.executable || files.get(path)?.executable === true });
   files.set(`skills/${HARNESS_SKILL}/SKILL.md`, { bytes: Buffer.from(harnessSkill()), executable: false });
   files.set(`skills/${HARNESS_SKILL}/t3.md`, file(T3_ADAPTER));
   const line =
@@ -254,7 +255,7 @@ for (const problem of problems) console.log(`FAIL ${problem}`);
 if (problems.length > 0) process.exit(1);
 
 const wrapped = [...classes.values()].filter(({ wrap }) => wrap).length;
-if (TEST_COPY || args.check) {
+if (args.check || (TEST_COPY && !args.out)) {
   console.log(`${skills.length} skills pass the dist checks.`);
 } else {
   // dist/ is not committed. scripts/publish-dist.sh publishes it to the dist branch.

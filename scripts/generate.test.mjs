@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -33,17 +33,19 @@ const VALID = {
 
 const sha256 = (text) => createHash("sha256").update(text).digest("hex");
 
-function generate(changes, { overrides = false } = {}) {
+function generate(changes, { overrides = false, executable = [], inspect } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "pstack-generate-"));
   try {
     for (const [path, text] of Object.entries({ ...VALID, ...changes })) {
       mkdirSync(dirname(join(dir, path)), { recursive: true });
       writeFileSync(join(dir, path), text);
     }
+    for (const path of executable) chmodSync(join(dir, path), 0o755);
     const args = [GENERATE, "--pstack", join(dir, "pstack"), "--adapter", join(dir, "t3.md")];
     if (overrides) args.push("--overrides", join(dir, "overrides"));
+    if (inspect) args.push("--out", join(dir, "dist"));
     const { status, stdout } = spawnSync(process.execPath, args, { encoding: "utf8" });
-    return { status, stdout };
+    return { status, stdout, seen: inspect && status === 0 ? inspect(join(dir, "dist")) : undefined };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -144,4 +146,19 @@ test("fails on an override table that names a T3 tool that does not exist in its
   );
   assert.equal(status, 1);
   assert.match(stdout, /FAIL overrides\/skills\/beta\/SKILL\.md names `watch_pull_requests`, which is not in t3-tools\.txt/);
+});
+
+// Windows has no executable bit to set or read, so this case runs on Linux and macOS, as in CI.
+test("an override of an executable upstream script stays executable", { skip: process.platform === "win32" && "no executable bit on Windows" }, () => {
+  const script = "skills/beta/run.sh";
+  const { status, stdout, seen } = generate(
+    {
+      [`pstack/${script}`]: "#!/bin/sh\necho upstream\n",
+      [`overrides/${script}`]: "#!/bin/sh\necho t3\n",
+      "overrides/pins.json": JSON.stringify({ [script]: sha256("#!/bin/sh\necho upstream\n") }),
+    },
+    { overrides: true, executable: [`pstack/${script}`], inspect: (dist) => statSync(join(dist, script)).mode & 0o111 },
+  );
+  assert.equal(status, 0, stdout);
+  assert.notEqual(seen, 0);
 });
