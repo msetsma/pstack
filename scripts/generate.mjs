@@ -12,6 +12,8 @@ import { dirname, join, posix, relative, resolve as absolute } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
+import { exists, namedTools, readToolList } from "./t3-tools.mjs";
+
 const { values: args } = parseArgs({
   options: { check: { type: "boolean" }, pstack: { type: "string" }, adapter: { type: "string" }, overrides: { type: "string" } },
 });
@@ -32,8 +34,6 @@ const HARNESS_SKILL = "pstack-harness";
 const GUIDE = "docs/guide";
 const UPSTREAM_GITHUB = "https://github.com/cursor/plugins";
 const LINK = /\]\(([^)\s]+)\)/g;
-// A snake_case name in backticks, such as `watch_pull_request`, or a family, such as `preview_*`.
-const TOOL_NAME = /`([a-z][a-z0-9]*(?:_[a-z0-9]+)*(?:_\*|(?:_[a-z0-9]+)))`/g;
 
 const TERMS = [
   { key: "`Task`", re: /`Task`|\bTask (tool|subagent|call)/ },
@@ -136,11 +136,9 @@ function lint(classes) {
 // Every T3 tool the adapter names must be in T3's tool list. The first cell of a table row holds a Cursor
 // name, such as `file_attachments`, so only the rest of the adapter is checked.
 function unknownTools(adapter) {
-  const known = readFileSync(T3_TOOLS, "utf8").split("\n").map((line) => line.trim()).filter((line) => line && !line.startsWith("#"));
-  const t3Text = adapter.split("\n").map((line) => (line.startsWith("|") ? line.split("|").slice(2).join("|") : line)).join("\n");
-  const named = new Set([...t3Text.matchAll(TOOL_NAME)].map(([, name]) => name));
-  const exists = (name) => (name.endsWith("_*") ? known.some((tool) => tool.startsWith(name.slice(0, -1))) : known.includes(name));
-  return [...named].filter((name) => !exists(name)).map((name) => `T3 adapter names \`${name}\`, which is not in t3-tools.txt`);
+  const { tools, notTools } = readToolList(T3_TOOLS);
+  const known = new Set([...tools, ...notTools]);
+  return [...namedTools(adapter)].filter((name) => !exists(name, known)).map((name) => `T3 adapter names \`${name}\`, which is not in t3-tools.txt`);
 }
 
 // Each override is pinned to the sha256 of the upstream file it replaces. When upstream changes that file, the

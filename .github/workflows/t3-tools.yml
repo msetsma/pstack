@@ -1,0 +1,75 @@
+name: T3 tool drift
+
+# Compares the T3 tools that adapters/t3.md, overrides/ and adapters/t3-tools.txt name with the tools T3 Code's
+# main branch declares (docs/PLAN.md, step 8). T3 ships nightly, so this runs weekly. It keeps one open issue
+# with the report, and closes it once nothing is left to report.
+
+on:
+  schedule:
+    - cron: "0 15 * * 1"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: pingdotgg/t3code ref to check against
+        default: main
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: t3-tools
+  cancel-in-progress: false
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          repository: pingdotgg/t3code
+          ref: ${{ inputs.ref || 'main' }}
+          path: t3code
+          sparse-checkout: |
+            apps/server/src/mcp
+            packages/shared/src
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Compare tool names
+        id: check
+        run: |
+          set +e
+          node scripts/check-t3-tools.mjs --t3code t3code > report.md
+          echo "status=$?" >> "$GITHUB_OUTPUT"
+          cat report.md
+      - name: Open, update or close the drift issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATUS: ${{ steps.check.outputs.status }}
+        run: |
+          title="T3 tool drift"
+          number=$(gh issue list --state open --search "in:title \"$title\"" --json number,title \
+            --jq ".[] | select(.title == \"$title\") | .number" | head -n 1)
+          if [ ! -s report.md ]; then
+            if [ -n "$number" ]; then
+              gh issue close "$number" --comment "T3 Code at \`$(git -C t3code rev-parse --short HEAD)\` declares every tool \`adapters/t3-tools.txt\` lists, and no other."
+            fi
+            exit 0
+          fi
+          sha=$(git -C t3code rev-parse HEAD)
+          {
+            echo "Checked against pingdotgg/t3code@${sha} by [this run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})."
+            if [ "$STATUS" != "0" ]; then
+              echo
+              echo "**Broken:** a row or list entry names a tool T3 Code no longer declares. Fix it before the next \`dist\` publish."
+            fi
+            echo
+            cat report.md
+          } > body.md
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --body-file body.md
+          else
+            gh issue create --title "$title" --body-file body.md
+          fi

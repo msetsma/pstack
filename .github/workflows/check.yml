@@ -18,5 +18,5 @@ jobs:
           node-version: 22
       - name: dist/ builds from upstream/pstack and adapters/t3.md
         run: node scripts/generate.mjs --check
-      - name: Generator checks fail on their test copies
-        run: node --test scripts/generate.test.mjs
+      - name: Generator and drift checks fail on their test copies
+        run: node --test scripts/generate.test.mjs scripts/check-t3-tools.test.mjs
