@@ -23,19 +23,19 @@ jobs:
           node-version: 22
       - name: Sync upstream/pstack
         run: node scripts/sync-upstream.mjs "${{ inputs.ref || 'main' }}"
-      - name: Regenerate plugin trees
+      - name: Check that dist/ still builds
         id: generate
         # A new Cursor term with no adapter row fails here. The PR still opens, with the failure in its body.
         run: |
           set +e
-          node scripts/generate.mjs > generate.log 2>&1
+          node scripts/generate.mjs --check > generate.log 2>&1
           echo "status=$?" >> "$GITHUB_OUTPUT"
           cat generate.log
       - name: Open or update the sync PR
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if git diff --quiet && [ -z "$(git ls-files --others --exclude-standard upstream plugins)" ]; then
+          if git diff --quiet && [ -z "$(git ls-files --others --exclude-standard upstream)" ]; then
             echo "Already up to date."; exit 0
           fi
           sha=$(sed -n 's/^commit: //p' upstream/UPSTREAM)
@@ -43,14 +43,14 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "$branch"
-          git add upstream plugins
+          git add upstream
           git commit -m "chore: sync upstream pstack to ${sha:0:7}"
           git push -f origin "$branch"
           {
-            echo "Syncs \`upstream/pstack\` to cursor/plugins@${sha} and regenerates \`plugins/\`."
+            echo "Syncs \`upstream/pstack\` to cursor/plugins@${sha}. Merging it republishes the \`dist\` branch."
             echo
             if [ "${{ steps.generate.outputs.status }}" != "0" ]; then
-              echo "**The generator failed.** Add the missing rows to the adapters, regenerate, and push to this branch."
+              echo "**The generator failed.** Add the missing rows to \`adapters/t3.md\` and push to this branch."
               echo
             fi
             echo '```'; cat generate.log; echo '```'
