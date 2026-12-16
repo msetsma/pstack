@@ -8,10 +8,10 @@ Goal: [pstack for T3 Code](FEATURES.md), following the [decisions](DECISIONS.md)
 0 ── 1a ── 1b ── 1c ── 2 ─┬─ 3 ── 5 ── 7
                           ├─ 4
                           ├─ 6
-                          └─ 8
+                          └─ 8 ── 9
 ```
 
-Steps on different branches after step 2 don't depend on each other and can run in parallel. Step 5 needs the models file from step 3. Step 7 needs the delegation rules from step 5.
+Steps on different branches after step 2 don't depend on each other and can run in parallel. Step 5 needs the models file from step 3. Step 7 needs the delegation rules from step 5. Step 9 needs the T3 tool reader from step 8.
 
 ## Recording checks
 
@@ -51,6 +51,16 @@ A scripted check runs in CI or from `node scripts/generate.mjs --check`. A manua
 
 8. **Drift checks.** Add the scheduled T3 tool check from [FEATURES.md](FEATURES.md#staying-current-with-upstream-pstack-and-t3).
    Check: removing a real tool name from a test copy of T3's list opens an issue that names the broken row.
+
+9. **Maintainer audit.** Add a `pstack-maintain` skill as development tooling for this repository, like the scripts in `scripts/`. The skill lives in the repository's own `.agents/skills/pstack-maintain/`, which Codex, OpenCode and Antigravity read. Claude reads `.claude/skills/`, so `.claude/skills/pstack-maintain/SKILL.md` is a stub with the same name and description, and its body says to read the `.agents/skills` copy. It is a stub and not a symlink, because a Windows checkout with `core.symlinks` off turns a symlink into a text file. Both folders sit outside `upstream/` and `overrides/`, so the generator never reads them and the skill never ships in `dist`. Record the T3 Code commit the adapter was last checked against in `adapters/T3CODE`, as `upstream/UPSTREAM` records upstream's. The skill diffs upstream pstack since `upstream/UPSTREAM` and T3 Code since `adapters/T3CODE`, and sorts each change into one of these kinds:
+   - a new upstream skill
+   - a change to a file that `overrides/` replaces
+   - a change to a file with no override that adds a Cursor-only step
+   - a T3 tool added, removed, or changed in its parameters or description
+   - a T3 change that may make an open check's fallback unneeded
+
+   For each finding, the report names the adapter row, override or pin to change, and what the change is. The skill reports only. It edits no tracked file, and it posts its report on the open sync PR or the `T3 tool drift` issue. It reuses `sync-upstream.mjs` and `check-t3-tools.mjs`, and doesn't repeat their checks. A maintainer runs it by hand, and a weekly `schedule_task` runs it after the Monday sync and drift jobs.
+   Check: a Claude thread and a Codex thread opened in this repository each list `pstack-maintain` and run it. On a test copy, one planted change of each kind appears in the report with its file and the row, override or pin to change. The run leaves `git status` clean. The generated `dist/` has no `pstack-maintain` folder. The scheduled run updates one report in place each week, not a new comment per run.
 
 ## Later
 
