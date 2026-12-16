@@ -29,6 +29,8 @@ Skills have no plugin prefix, so you type `/poteto-mode` in every provider. [pst
 | `adapters/t3-tools-skipped.txt` | T3 tools that no skill uses, each with the reason. The drift check does not report them as new. |
 | `scripts/sync-upstream.mjs` | Replaces `upstream/pstack/` with upstream at a ref. |
 | `scripts/generate.mjs` | Builds `dist/`, the flat `skills/` folder, and lints it. `dist/` is not committed. |
+| `scripts/map.mjs` | Builds `map.html`, a page that shows how each skill file reaches T3: overridden, mapped by adapter rows, or shipped as written. It links each Cursor name to its adapter row, diffs each override against upstream, and indexes the T3 tools. `map.html` is not committed. |
+| `scripts/cursor-terms.mjs` | The Cursor names a skill can use. The generator's lint and the map share it. |
 | `scripts/t3-tools.mjs` | Reads T3 tool names from the adapter, `adapters/t3-tools.txt` and T3 Code's source. The generator and the drift check share it. |
 | `scripts/check-t3-tools.mjs` | Compares the tools the adapter, `overrides/` and `t3-tools.txt` name with the tools a T3 Code checkout declares. `.github/workflows/t3-tools.yml` runs it weekly and keeps one issue with its report. |
 | `scripts/publish-dist.sh` | Commits the generated `dist/` to the `dist` branch when it changed. `.github/workflows/publish-dist.yml` runs it on every push to `main`. |
@@ -41,6 +43,7 @@ Skills have no plugin prefix, so you type `/poteto-mode` in every provider. [pst
 node scripts/sync-upstream.mjs        # or: node scripts/sync-upstream.mjs <ref>
 node scripts/generate.mjs
 node scripts/generate.mjs --check     # what CI runs. It writes nothing
+node scripts/map.mjs                  # writes map.html. Open it in a browser
 ```
 
 The generator fails when a skill uses a Cursor name that `adapters/t3.md` has no row for, and when `t3.md` names a T3 tool that `adapters/t3-tools.txt` doesn't list. Fix the adapter or the list, then generate again. It also fails when upstream changes a file that `overrides/` replaces. Carry the change into the override, then set its pin to the hash the error names.

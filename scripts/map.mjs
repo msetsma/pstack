@@ -1,0 +1,145 @@
+#!/usr/bin/env node
+// Build map.html: a page that shows how each pstack skill file reaches T3. It reads the same inputs as
+// scripts/generate.mjs and builds dist/ with it, so the page always matches what ships.
+// Usage: node scripts/map.mjs                       write map.html at the repository root
+//        node scripts/map.mjs --out <file>          write the page somewhere else
+//        node scripts/map.mjs --json                print the page's data instead
+//        node scripts/map.mjs --pstack <dir> --adapter <file> [--overrides <dir>]   map a test copy
+
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, relative, resolve as absolute } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+
+import { TERMS } from "./cursor-terms.mjs";
+import { namedTools } from "./t3-tools.mjs";
+
+const { values: args } = parseArgs({
+  options: { pstack: { type: "string" }, adapter: { type: "string" }, overrides: { type: "string" }, out: { type: "string" }, json: { type: "boolean" } },
+});
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = join(HERE, "..");
+const TEST_COPY = args.pstack !== undefined;
+const PSTACK = TEST_COPY ? absolute(args.pstack) : join(ROOT, "upstream", "pstack");
+const ADAPTER = args.adapter ? absolute(args.adapter) : join(ROOT, "adapters", "t3.md");
+const OVERRIDES = args.overrides ? absolute(args.overrides) : TEST_COPY ? undefined : join(ROOT, "overrides");
+const OUT = args.out ? absolute(args.out) : join(ROOT, "map.html");
+
+const posixPath = (path) => path.split("\\").join("/");
+
+function walk(dir) {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    return statSync(path).isDirectory() ? walk(path) : [path];
+  });
+}
+
+// The generator is the one source of what ships, so the map builds dist/ with it rather than repeating its rules.
+function buildDist() {
+  const out = mkdtempSync(join(tmpdir(), "pstack-map-"));
+  const pass = TEST_COPY ? ["--pstack", PSTACK, "--adapter", ADAPTER, ...(OVERRIDES ? ["--overrides", OVERRIDES] : [])] : [];
+  const run = spawnSync(process.execPath, [join(HERE, "generate.mjs"), ...pass, "--out", out], { encoding: "utf8" });
+  if (run.status !== 0) {
+    rmSync(out, { recursive: true, force: true });
+    throw new Error(`generate.mjs failed, so there is no dist to map:\n${run.stdout}${run.stderr}`);
+  }
+  return out;
+}
+
+// Adapter table rows, each with its section heading. The first cell is the Cursor name or pstack step.
+function adapterRows(text) {
+  const rows = [];
+  let section = "";
+  const lines = text.split("\n");
+  lines.forEach((line, index) => {
+    if (line.startsWith("## ")) section = line.slice(3).trim();
+    if (!line.startsWith("|") || /^\|\s*-/.test(line) || /^\|\s*-/.test(lines[index + 1] ?? "")) return;
+    const [cursor, ...rest] = line.slice(1, line.endsWith("|") ? -1 : undefined).split(/(?<!\\)\|/).map((cell) => cell.trim());
+    const t3 = rest.join(" | ");
+    rows.push({ id: rows.length, line: index + 1, section, cursor, t3, tools: [...namedTools(t3)] });
+  });
+  return rows;
+}
+
+function termsIn(text) {
+  const found = [];
+  const lines = text.split("\n");
+  for (const term of TERMS) {
+    const at = lines.flatMap((line, index) => (term.re.test(line) ? [index + 1] : []));
+    if (at.length > 0) found.push({ key: term.key, lines: at });
+  }
+  return found;
+}
+
+// Line diff by longest common subsequence. Skill files are a few hundred lines, so n*m is small.
+function diff(before, after) {
+  const a = before.split("\n");
+  const b = after.split("\n");
+  const lcs = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1));
+  for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) lcs[i][j] = a[i] === b[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
+  const ops = [];
+  let i = 0;
+  let j = 0;
+  while (i < a.length || j < b.length) {
+    if (i < a.length && j < b.length && a[i] === b[j]) { ops.push(["=", a[i++]]); j++; }
+    else if (i < a.length && (j === b.length || lcs[i + 1][j] >= lcs[i][j + 1])) ops.push(["-", a[i++]]);
+    else ops.push(["+", b[j++]]);
+  }
+  return ops;
+}
+
+function mapFiles(dist, rows) {
+  const overridden = new Set(OVERRIDES && existsSync(OVERRIDES) ? walk(OVERRIDES).map((path) => posixPath(relative(OVERRIDES, path))) : []);
+  const rowsFor = (key) => {
+    const named = rows.filter((row) => row.cursor.includes(key));
+    return (named.length > 0 ? named : rows.filter((row) => row.t3.includes(key))).map((row) => row.id);
+  };
+  return walk(join(PSTACK, "skills"))
+    .map((path) => posixPath(relative(PSTACK, path)))
+    .filter((path) => path.endsWith(".md"))
+    .sort()
+    .map((path) => {
+      const upstream = readFileSync(join(PSTACK, path), "utf8");
+      const shipped = readFileSync(join(dist, path), "utf8");
+      const override = overridden.has(path);
+      const terms = termsIn(override ? shipped : upstream).map((term) => ({ ...term, rows: rowsFor(term.key) }));
+      const kind = override ? "overridden" : terms.length > 0 ? "mapped" : "untouched";
+      return {
+        path,
+        skill: path.split("/")[1],
+        kind,
+        terms,
+        text: kind === "mapped" ? upstream : undefined,
+        diff: override ? diff(upstream, shipped) : undefined,
+        tools: override ? [...namedTools(shipped)] : [],
+      };
+    });
+}
+
+function upstreamCommit() {
+  const file = join(dirname(PSTACK), "UPSTREAM");
+  return existsSync(file) ? (readFileSync(file, "utf8").match(/^commit: (\w+)/m)?.[1] ?? "") : "";
+}
+
+const dist = buildDist();
+try {
+  const rows = adapterRows(readFileSync(ADAPTER, "utf8"));
+  const data = {
+    upstream: upstreamCommit(),
+    terms: TERMS.map(({ key, re }) => ({ key, source: re.source, flags: re.flags })),
+    rows,
+    files: mapFiles(dist, rows),
+  };
+  if (args.json) {
+    process.stdout.write(`${JSON.stringify(data, null, 2)}\n`);
+  } else {
+    const page = readFileSync(join(HERE, "map-ui.html"), "utf8").replace("/*DATA*/null", () => JSON.stringify(data).replaceAll("</", "<\\/"));
+    writeFileSync(OUT, page);
+    const count = (kind) => data.files.filter((file) => file.kind === kind).length;
+    console.log(`${posixPath(relative(process.cwd(), OUT)) || OUT}: ${data.files.length} files, ${count("overridden")} overridden, ${count("mapped")} mapped by ${rows.length} adapter rows`);
+  }
+} finally {
+  rmSync(dist, { recursive: true, force: true });
+}

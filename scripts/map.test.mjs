@@ -1,0 +1,76 @@
+// map.mjs sorts each skill file into overridden, mapped or untouched, and links its Cursor names to adapter rows.
+// Usage: node --test scripts/map.test.mjs
+
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+const MAP = join(dirname(fileURLToPath(import.meta.url)), "map.mjs");
+const skill = (name, body) => `---\nname: ${name}\ndescription: A test skill.\n---\n\n# ${name}\n\n${body}\n`;
+const sha256 = (text) => createHash("sha256").update(text).digest("hex");
+const gamma = skill("gamma", "Wait with `/loop`.");
+
+const COPY = {
+  "pstack/skills/alpha/SKILL.md": skill("alpha", "Spawn a `Task`."),
+  "pstack/skills/beta/SKILL.md": skill("beta", "No Cursor names here."),
+  "pstack/skills/gamma/SKILL.md": gamma,
+  "pstack/agents/poteto-agent.md": "# poteto-agent\n",
+  "pstack/docs/guide/README.md": "# Guide\n",
+  "pstack/README.md": "# pstack\n",
+  "pstack/LICENSE": "MIT\n",
+  "overrides/skills/gamma/SKILL.md": skill("gamma", "Call `watch_pull_request`, then end your turn."),
+  "overrides/pins.json": JSON.stringify({ "skills/gamma/SKILL.md": sha256(gamma) }),
+  "t3.md": ["## Tools", "", "| Cursor | T3 Code |", "| --- | --- |", "| `Task` | Your session's subagent tool. |", "| A `/loop` wake | Call `watch_pull_request`. |", ""].join("\n"),
+  "t3-tools.txt": "watch_pull_request\n",
+};
+
+function map(out) {
+  const dir = mkdtempSync(join(tmpdir(), "pstack-map-"));
+  try {
+    for (const [path, text] of Object.entries(COPY)) {
+      mkdirSync(dirname(join(dir, path)), { recursive: true });
+      writeFileSync(join(dir, path), text);
+    }
+    const args = [MAP, "--pstack", join(dir, "pstack"), "--adapter", join(dir, "t3.md"), "--overrides", join(dir, "overrides")];
+    const run = spawnSync(process.execPath, out ? [...args, "--out", join(dir, "map.html")] : [...args, "--json"], { encoding: "utf8" });
+    assert.equal(run.status, 0, run.stdout + run.stderr);
+    return out ? readFileSync(join(dir, "map.html"), "utf8") : JSON.parse(run.stdout);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const byPath = (data) => Object.fromEntries(data.files.map((file) => [file.path, file]));
+
+test("sorts files into overridden, mapped and untouched", () => {
+  const files = byPath(map());
+  assert.equal(files["skills/alpha/SKILL.md"].kind, "mapped");
+  assert.equal(files["skills/beta/SKILL.md"].kind, "untouched");
+  assert.equal(files["skills/gamma/SKILL.md"].kind, "overridden");
+});
+
+test("links a Cursor name to the adapter row that maps it, with its line", () => {
+  const data = map();
+  const [term] = byPath(data)["skills/alpha/SKILL.md"].terms;
+  assert.equal(term.key, "`Task`");
+  assert.deepEqual(term.lines, [8]);
+  assert.match(data.rows[term.rows[0]].t3, /subagent tool/);
+});
+
+test("an override shows what it removed and added, and the T3 tools it uses", () => {
+  const gammaFile = byPath(map())["skills/gamma/SKILL.md"];
+  assert.ok(gammaFile.diff.some(([op, text]) => op === "-" && text.includes("/loop")));
+  assert.ok(gammaFile.diff.some(([op, text]) => op === "+" && text.includes("watch_pull_request")));
+  assert.deepEqual(gammaFile.tools, ["watch_pull_request"]);
+});
+
+test("the page embeds the data so a closing script tag in a skill cannot end it", () => {
+  const page = map(true);
+  assert.ok(!page.includes("/*DATA*/null"));
+  assert.equal(page.match(/<\/script>/g).length, 2);
+});
