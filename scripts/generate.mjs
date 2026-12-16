@@ -19,12 +19,16 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const TEST_COPY = args.pstack !== undefined;
 const PSTACK = TEST_COPY ? absolute(args.pstack) : join(ROOT, "upstream", "pstack");
 const T3_ADAPTER = args.adapter ? absolute(args.adapter) : join(ROOT, "adapters", "t3.md");
+// The T3 tool names the adapter may use. It sits next to the adapter, so a test copy brings its own.
+const T3_TOOLS = join(dirname(T3_ADAPTER), "t3-tools.txt");
 const SKILLS = join(PSTACK, "skills");
 const DIST = join(ROOT, "dist");
 const HARNESS_SKILL = "pstack-harness";
 const GUIDE = "docs/guide";
 const UPSTREAM_GITHUB = "https://github.com/cursor/plugins";
 const LINK = /\]\(([^)\s]+)\)/g;
+// A snake_case name in backticks, such as `watch_pull_request`, or a family, such as `preview_*`.
+const TOOL_NAME = /`([a-z][a-z0-9]*(?:_[a-z0-9]+)*(?:_\*|(?:_[a-z0-9]+)))`/g;
 
 const TERMS = [
   { key: "`Task`", re: /`Task`|\bTask (tool|subagent|call)/ },
@@ -112,11 +116,22 @@ function lint(classes) {
   for (const [key, using] of users) {
     if (!adapter.includes(key)) problems.push(`T3 adapter has no row for ${key}, used by ${using.join(", ")}`);
   }
+  problems.push(...unknownTools(adapter));
   for (const skill of skills) {
     if (RESERVED_NAMES.has(skill)) problems.push(`skills/${skill} clashes with a provider's built-in /${skill} once the pstack: prefix is gone`);
   }
   if (skills.includes(HARNESS_SKILL)) problems.push(`skills/${HARNESS_SKILL} clashes with the generated skill that holds the adapter and guide`);
   return problems;
+}
+
+// Every T3 tool the adapter names must be in T3's tool list. The first cell of a table row holds a Cursor
+// name, such as `file_attachments`, so only the rest of the adapter is checked.
+function unknownTools(adapter) {
+  const known = readFileSync(T3_TOOLS, "utf8").split("\n").map((line) => line.trim()).filter((line) => line && !line.startsWith("#"));
+  const t3Text = adapter.split("\n").map((line) => (line.startsWith("|") ? line.split("|").slice(2).join("|") : line)).join("\n");
+  const named = new Set([...t3Text.matchAll(TOOL_NAME)].map(([, name]) => name));
+  const exists = (name) => (name.endsWith("_*") ? known.some((tool) => tool.startsWith(name.slice(0, -1))) : known.includes(name));
+  return [...named].filter((name) => !exists(name)).map((name) => `T3 adapter names \`${name}\`, which is not in t3-tools.txt`);
 }
 
 function has(files, path) {
