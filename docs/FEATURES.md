@@ -30,7 +30,7 @@ Done when each row runs in a fresh T3 thread, checked live.
 T3 has no skill install of its own, and this fork never changes T3 or waits on a T3 PR or issue. So pstack installs into each provider's own skill folder with the [`skills` CLI](https://github.com/vercel-labs/skills). What matters is one install command and one update command, not where the files sit.
 
 ```bash
-npx skills add msetsma/pstack#dist -g -a claude-code codex opencode antigravity --skill '*' -y
+npx skills add msetsma/pstack-t3#dist -g -a claude-code codex opencode antigravity --skill '*' -y
 npx skills update -g
 ```
 
