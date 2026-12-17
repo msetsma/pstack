@@ -139,7 +139,29 @@ function parseModule(path) {
   return { text, local, exported, named, namespaces };
 }
 
+// The text of a call from its opening parenthesis at `open` to the one that closes it, with strings skipped.
+function balanced(text, open) {
+  let depth = 0;
+  for (let i = open; i < text.length; i += 1) {
+    const char = text[i];
+    if (char === '"' || char === "'" || char === "`") {
+      let end = i + 1;
+      while (end < text.length && text[end] !== char) end += text[end] === "\\" ? 2 : 1;
+      i = end;
+    } else if (char === "(") depth += 1;
+    else if (char === ")" && --depth === 0) return text.slice(open, i + 1);
+  }
+  return text.slice(open);
+}
+
 export function sourceTools(t3code, { listed = [] } = {}) {
+  return new Set(sourceDeclarations(t3code, { listed }).keys());
+}
+
+// Each tool T3 Code declares, mapped to the text of its declaring call, such as `Tool.make("x", { ... })` with its
+// comments removed. A change to that text is a change to the tool's description or parameters, unless the call names
+// a schema or description declared elsewhere.
+export function sourceDeclarations(t3code, { listed = [] } = {}) {
   const root = join(t3code, DECLARING);
   if (!existsSync(root) || !statSync(root).isDirectory()) throw new SourceLayoutError(`${DECLARING} is not in ${t3code}`);
   const modules = new Map();
@@ -151,7 +173,7 @@ export function sourceTools(t3code, { listed = [] } = {}) {
     const path = moduleFile(t3code, from, specifier);
     return path ? load(path)?.exported.get(key) : undefined;
   };
-  const tools = new Set();
+  const tools = new Map();
   const unresolved = [];
   for (const path of walk(root).filter((file) => file.endsWith(".ts") && !TEST.test(file))) {
     const module = load(path);
@@ -166,9 +188,9 @@ export function sourceTools(t3code, { listed = [] } = {}) {
       return imported ? exportedFrom(path, imported.specifier, imported.imported) : undefined;
     };
     for (const { pattern, forwards } of REGISTRATIONS) {
-      for (const { groups: { literal, ref } } of module.text.matchAll(pattern)) {
+      for (const { 0: match, index, groups: { literal, ref } } of module.text.matchAll(pattern)) {
         const name = literal ?? resolveRef(ref);
-        if (name) tools.add(name);
+        if (name && (!forwards || !tools.has(name))) tools.set(name, balanced(module.text, index + match.indexOf("(")));
         else if (!(forwards && VALUE.test(ref))) unresolved.push(`${relative(t3code, path).split("\\").join("/")}: ${ref}`);
       }
     }
