@@ -2,5 +2,6 @@ node_modules/
 .DS_Store
 generate.log
 body.md
+override-diffs.md
 dist/
 map.html
