@@ -32,6 +32,16 @@ Why: upstream waits for a PR with a polling watcher. T3 wakes the thread when a 
 - Replies to review threads with `pull_request_respond`. Unwatches and deletes check-ins when the babysit ends.
 - Never merges or arms auto-merge.
 
+## skills/poteto-mode/playbooks/multi-phase-plan.md
+
+Why: upstream ends at the plan, and a Cursor run that carries it on dies with the chat. In T3 the plan can run as a T3 workflow, which survives a restart and waits for the operator's go and each merge.
+
+- Adds step 6: when the user asks for a workflow or a run that survives a restart, run the plan as the `pstack-multi-phase-plan` T3 workflow from `t3-workflows/`, which ships in the harness skill.
+- Checks that T3 workflows are on, and falls back to steps 2 to 5 in the thread when they are off.
+- Installs the workflow file in `~/.t3/workflows/`, and asks before replacing a copy that unfinished runs use.
+- Passes the planner and builder models from `~/.pstack/models.md`, and starts the run with a key from the goal, so a second start returns the same run.
+- The workflow plans, asks for the go, builds each PR in its own worktree once the PRs it depends on merge, and never merges.
+
 ## skills/poteto-mode/playbooks/opening-a-pr.md
 
 Why: upstream opens a PR "through the run's PR tool", which in Cursor is its built-in PR tool. The override names T3's PR tool in place.

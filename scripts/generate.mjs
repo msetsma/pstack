@@ -29,6 +29,10 @@ const T3_TOOLS = join(dirname(T3_ADAPTER), "t3-tools.txt");
 // A test copy uses no overrides unless it passes its own.
 const OVERRIDES = args.overrides ? absolute(args.overrides) : TEST_COPY ? undefined : join(ROOT, "overrides");
 const PINS = "pins.json";
+// T3 workflow files a playbook installs in ~/.t3/workflows/ (docs/PLAN.md, step 7). They ship in the harness skill.
+// A test copy ships none.
+const T3_WORKFLOWS = TEST_COPY || !existsSync(join(ROOT, "t3-workflows")) ? undefined : join(ROOT, "t3-workflows");
+const T3_WORKFLOWS_PATH = "t3-workflows";
 const SKILLS = join(PSTACK, "skills");
 const DIST = args.out ? absolute(args.out) : join(ROOT, "dist");
 const HARNESS_SKILL = "pstack-harness";
@@ -169,7 +173,7 @@ This skill holds the files that the other pstack skills share. It does no task o
 - [The T3 adapter](t3.md) maps the Cursor names in pstack skills to T3 Code. Every pstack skill reads it once per session.
 - [The pstack README](../../README.md) and [the guide](../../${GUIDE}/README.md).
 - [The agent files](../../agents/), which a playbook gives a subagent to read.
-`;
+${T3_WORKFLOWS ? `- [The T3 workflow files](../../${T3_WORKFLOWS_PATH}/), which a playbook copies into \`~/.t3/workflows/\` when the user asks for a run that survives a restart.\n` : ""}`;
 }
 
 // The flat `skills/` folder for `npx skills`. The CLI copies each skill's own folder only, so every link
@@ -177,6 +181,9 @@ This skill holds the files that the other pstack skills share. It does no task o
 function renderDist(classes) {
   const copies = [...walk(SKILLS), ...walk(join(PSTACK, "agents")), ...walk(join(PSTACK, GUIDE)), join(PSTACK, "README.md"), join(PSTACK, "LICENSE")];
   const files = new Map(copies.map((path) => [relative(PSTACK, path).split("\\").join("/"), file(path)]));
+  if (T3_WORKFLOWS) {
+    for (const path of walk(T3_WORKFLOWS)) files.set(`${T3_WORKFLOWS_PATH}/${relative(T3_WORKFLOWS, path).split("\\").join("/")}`, file(path));
+  }
   // An override replaces the text, not the mode: a script stays executable when upstream ships it so.
   for (const [path, entry] of overrides.files) files.set(path, { ...entry, executable: entry.executable || files.get(path)?.executable === true });
   files.set(`skills/${HARNESS_SKILL}/SKILL.md`, { bytes: Buffer.from(harnessSkill()), executable: false });
