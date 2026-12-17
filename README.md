@@ -2,7 +2,7 @@
 
 # pstack for T3 Code
 
-This repository packages [pstack](https://github.com/cursor/plugins/tree/main/pstack), by [poteto](https://x.com/poteto), for [T3 Code](https://t3.codes). The skills are upstream's, unchanged. This repository adds a T3 adapter, a generator that builds one flat `skills/` folder for every provider in T3, and a weekly sync from upstream.
+This repository packages [pstack](https://github.com/cursor/plugins/tree/main/pstack), by [poteto](https://x.com/poteto), for [T3 Code](https://t3.codes). This repository adds a T3 adapter, T3 versions of the few skill files that need them, a generator that builds one flat `skills/` folder for every provider in T3, and a weekly sync from upstream.
 
 Read [upstream's README](./upstream/pstack/README.md) for what pstack does and how to use it. [FEATURES.md](./docs/FEATURES.md) says what T3 users get, [DECISIONS.md](./docs/DECISIONS.md) holds the decisions, and [PLAN.md](./docs/PLAN.md) orders the work.
 
@@ -33,7 +33,7 @@ Skills have no plugin prefix, so you type `/poteto-mode` in every provider. [pst
 | `scripts/check-t3-tools.mjs` | Compares the tools the adapter, `overrides/` and `t3-tools.txt` name with the tools a T3 Code checkout declares. `.github/workflows/t3-tools.yml` runs it weekly and keeps one issue with its report. |
 | `scripts/publish-dist.sh` | Commits the generated `dist/` to the `dist` branch when it changed. `.github/workflows/publish-dist.yml` runs it on every push to `main`. |
 
-`upstream/pstack/` stays verbatim. The generated `dist/` output may differ from upstream's own harness output.
+[Decision 10](./docs/DECISIONS.md) keeps `upstream/pstack/` verbatim.
 
 ## Maintain
 
