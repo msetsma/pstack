@@ -2,6 +2,28 @@
 
 Each file in `overrides/` replaces the upstream file at the same path. This page says what each one changes and why. `scripts/map.mjs` shows each summary above that file's diff, and its test fails when an override has no section here. When you change an override, update its section.
 
+## automations/benny/FOR_AGENTS.md
+
+Why: upstream's intent doc describes two Cursor Automations on a Slack channel. In T3 benny is one T3 workflow on the project's tracker issues.
+
+- Restates the intent for tracker issues: one run per new issue, triage then repro, one comment per half, posted by the run.
+- Moves user configuration to `.agents/benny/`, and sends the agent to `setup-benny` and the adapter's benny section.
+
+## automations/benny/README.md
+
+Why: upstream's setup steps point Cursor at the pack and enable a Cursor plugin.
+
+- Sets benny up in T3: turn on workflows, ask the agent to set it up, keep configuration in `.agents/benny/`, and test with a harmless issue.
+
+## automations/benny/skills/setup-benny/SKILL.md
+
+Why: upstream copies the pack into `.cursor/automations/`, enables pstack in `.cursor/settings.json`, and creates two Cursor Automations with `/automate`. None of these exist in T3.
+
+- Checks that T3 workflows are on and that pstack is installed globally, in place of the copy and the project-scoped plugin.
+- Keeps configuration in `.agents/benny/`, with no `slack` section, and asks for report labels and T3 models in place of Slack channels and Cursor slugs.
+- Installs `t3-workflows/pstack-benny.ts` as `~/.t3/workflows/pstack-benny-<repo>.ts` and fills its `SETUP`, in place of `/automate`.
+- Replaces the Slack thread-safety test with an issue test: one run, at most one comment per half, and no agent writes.
+
 ## skills/arena/SKILL.md
 
 Why: upstream starts its runners and judge with Cursor's `Task` tool and reads Cursor's models rule.

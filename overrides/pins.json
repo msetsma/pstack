@@ -1,4 +1,7 @@
 {
+  "automations/benny/FOR_AGENTS.md": "17d370bf1d97e12924a5b291fa183f2270c310836c3355617fcc97d65b0b2bd1",
+  "automations/benny/README.md": "ca3c42cbb7f0bf7068f7407eb355815e6c234d5c2786942f3cbe751a3690024b",
+  "automations/benny/skills/setup-benny/SKILL.md": "1b1298536804eef289718f497a42f48aec135c8f4175b03e5ecfa11075758c59",
   "skills/arena/SKILL.md": "24366948a9546dcb7dfc15a5cf7a4571edd917a8c1efef060b458a0fad608053",
   "skills/interrogate/SKILL.md": "3f3c2e9b8cf6b180dba9f32a4aff85e5691b09805232468e37a0ba45437a9984",
   "skills/poteto-mode/playbooks/autonomous-run.md": "613c7b3079779ecfa27e1fb41a082711b5a1207e720b87f75c3aaa9b25aac480",

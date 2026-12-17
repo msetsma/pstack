@@ -37,6 +37,7 @@ const SKILLS = join(PSTACK, "skills");
 const DIST = args.out ? absolute(args.out) : join(ROOT, "dist");
 const HARNESS_SKILL = "pstack-harness";
 const GUIDE = "docs/guide";
+const AUTOMATIONS = "automations";
 const UPSTREAM_GITHUB = "https://github.com/cursor/plugins";
 const LINK = /\]\(([^)\s]+)\)/g;
 
@@ -173,13 +174,16 @@ This skill holds the files that the other pstack skills share. It does no task o
 - [The T3 adapter](t3.md) maps the Cursor names in pstack skills to T3 Code. Every pstack skill reads it once per session.
 - [The pstack README](../../README.md) and [the guide](../../${GUIDE}/README.md).
 - [The agent files](../../agents/), which a playbook gives a subagent to read.
-${T3_WORKFLOWS ? `- [The T3 workflow files](../../${T3_WORKFLOWS_PATH}/), which a playbook copies into \`~/.t3/workflows/\` when the user asks for a run that survives a restart.\n` : ""}`;
+${existsSync(join(PSTACK, AUTOMATIONS, "benny")) ? `- [The benny pack](../../${AUTOMATIONS}/benny/README.md), which triages new tracker issues and reproduces confirmed bugs. To set it up, follow its \`skills/setup-benny/SKILL.md\`.\n` : ""}${T3_WORKFLOWS ? `- [The T3 workflow files](../../${T3_WORKFLOWS_PATH}/), which a playbook copies into \`~/.t3/workflows/\` when the user asks for a run that survives a restart.\n` : ""}`;
 }
 
 // The flat `skills/` folder for `npx skills`. The CLI copies each skill's own folder only, so every link
 // that leaves a skill has to land in another shipped skill, and a link to anything else fails the build.
 function renderDist(classes) {
-  const copies = [...walk(SKILLS), ...walk(join(PSTACK, "agents")), ...walk(join(PSTACK, GUIDE)), join(PSTACK, "README.md"), join(PSTACK, "LICENSE")];
+  // Automation packs, such as benny, ship in the harness skill. Their SKILL.md files are instructions a T3 workflow's
+  // agents read, not skills the CLI installs.
+  const automations = existsSync(join(PSTACK, AUTOMATIONS)) ? walk(join(PSTACK, AUTOMATIONS)) : [];
+  const copies = [...walk(SKILLS), ...walk(join(PSTACK, "agents")), ...walk(join(PSTACK, GUIDE)), ...automations, join(PSTACK, "README.md"), join(PSTACK, "LICENSE")];
   const files = new Map(copies.map((path) => [relative(PSTACK, path).split("\\").join("/"), file(path)]));
   if (T3_WORKFLOWS) {
     for (const path of walk(T3_WORKFLOWS)) files.set(`${T3_WORKFLOWS_PATH}/${relative(T3_WORKFLOWS, path).split("\\").join("/")}`, file(path));
