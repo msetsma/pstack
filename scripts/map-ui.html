@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>pstack to T3 map</title>
+<style>
+/* Diffs use git's convention: green for added lines, red for removed ones, each with a +/- sign as well.
+   Two categorical slots from the dataviz reference palette, validated on light and dark surfaces.
+   Blue marks text T3 ships in place of upstream's. Orange marks a Cursor name the adapter maps. */
+:root{--s1:#257de0;--s2:#f47230;--add:#1a7f37;--del:#cf222e;--fg:var(--foreground,#1a1a1a);--mut:var(--muted-foreground,#6b6b6b);--bd:var(--border,#e2e2e2);
+ --card-bg:var(--card,#fafafa);--sec:var(--secondary,#f0f0f0);--code-bg:var(--code-background,#f3f3f3);--rad:var(--radius,8px);
+ --sans:var(--font-sans,system-ui,sans-serif);--mono:var(--font-mono,ui-monospace,monospace)}
+@media (prefers-color-scheme:dark){:root{--s1:#338ced;--s2:#e76624;--add:#3fb950;--del:#f85149;--fg:var(--foreground,#ececec);--mut:var(--muted-foreground,#9c9c9c);
+ --bd:var(--border,#333);--card-bg:var(--card,#1d1d1d);--sec:var(--secondary,#262626);--code-bg:var(--code-background,#242424)}}
+/* Opened straight from disk there are no theme variables, so let the browser pick its light or dark canvas to match. */
+:root{color-scheme:light dark}
+*{box-sizing:border-box}
+body{margin:0;font-family:var(--sans);font-size:13px;line-height:1.5;color:var(--fg)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+code,.mono{font-family:var(--mono);font-size:11.5px}
+code{background:var(--code-bg);padding:0 4px;border-radius:4px}
+.top{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:12px}
+.tabs{display:flex;border:1px solid var(--bd);border-radius:var(--rad);overflow:hidden}
+.tabs button{padding:5px 12px;color:var(--mut)}
+.tabs button[aria-selected=true]{background:var(--sec);color:var(--fg);font-weight:600}
+input[type=search]{flex:1;min-width:160px;font:inherit;color:inherit;background:transparent;border:1px solid var(--bd);border-radius:var(--rad);padding:5px 10px}
+.meta{color:var(--mut);font-size:12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--bd);border-radius:14px;padding:3px 10px;font-size:12px;color:var(--mut)}
+.chip[aria-pressed=true]{color:var(--fg);border-color:var(--mut)}
+.chip b{color:var(--fg);font-variant-numeric:tabular-nums}
+.sq{width:9px;height:9px;border-radius:2px;flex:none;display:inline-block}
+.k-overridden{background:var(--s1)} .k-mapped{background:var(--s2)} .k-untouched{border:1px solid var(--mut)}
+.split{display:grid;grid-template-columns:230px 1fr;gap:12px;align-items:start}
+@media (max-width:640px){.split{grid-template-columns:1fr}}
+.list{border:1px solid var(--bd);border-radius:var(--rad);max-height:640px;overflow:auto;padding:4px 0}
+.grp{font-size:11px;font-weight:600;color:var(--mut);padding:8px 10px 2px;text-transform:uppercase;letter-spacing:.04em}
+.item{display:flex;align-items:center;gap:7px;width:100%;text-align:left;padding:3px 10px;font-size:12.5px}
+.item:hover{background:var(--sec)} .item[aria-current=true]{background:var(--sec);font-weight:600}
+.item .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .n{color:var(--mut);font-size:11px;font-variant-numeric:tabular-nums}
+.pane{min-width:0}
+.card{border:1px solid var(--bd);border-radius:var(--rad);padding:12px 14px;margin-bottom:10px;background:var(--card-bg)}
+h2{font-size:14px;margin:0 0 4px;font-family:var(--mono);font-weight:600;word-break:break-all}
+.what{display:flex;align-items:center;gap:7px;color:var(--mut);margin-bottom:6px}
+h3{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);margin:14px 0 6px}
+.term{display:grid;grid-template-columns:minmax(110px,170px) 1fr;gap:4px 12px;padding:8px 0;border-top:1px solid var(--bd)}
+.term:first-of-type{border-top:0}
+.term .key{border-left:3px solid var(--s2);padding-left:7px}
+.lines{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+.lines button{font-family:var(--mono);font-size:11px;color:var(--mut);border:1px solid var(--bd);border-radius:4px;padding:0 5px}
+.lines button:hover{color:var(--fg)}
+.row-sec{font-size:11px;color:var(--mut)}
+.toolset{display:flex;flex-wrap:wrap;gap:5px}
+.toolset button{font-family:var(--mono);font-size:11px;border:1px solid var(--bd);border-radius:4px;padding:1px 6px}
+.toolset button:hover{border-color:var(--mut)}
+.src{border:1px solid var(--bd);border-radius:var(--rad);overflow:auto;max-height:720px;font-family:var(--mono);font-size:11.5px;line-height:1.55}
+.ln{display:grid;grid-template-columns:38px 16px 1fr;white-space:pre-wrap;word-break:break-word}
+.flash{outline:2px solid var(--s2);outline-offset:-2px}
+.dl{display:grid;grid-template-columns:38px 38px 16px 1fr;white-space:pre-wrap;word-break:break-word}
+.ds{display:grid;grid-template-columns:38px 1fr 38px 1fr;white-space:pre-wrap;word-break:break-word}
+.ds>span:nth-child(3){border-left:1px solid var(--bd)}
+.no{color:var(--mut);text-align:right;padding-right:6px;user-select:none;opacity:.7}
+.sg{user-select:none;color:var(--mut)}
+.add{background:color-mix(in srgb,var(--add) 12%,transparent)} .del{background:color-mix(in srgb,var(--del) 12%,transparent)}
+.add .sg{color:var(--add)} .del .sg{color:var(--del)}
+.add .wd{background:color-mix(in srgb,var(--add) 35%,transparent);border-radius:2px}
+.del .wd{background:color-mix(in srgb,var(--del) 35%,transparent);border-radius:2px}
+.blank{background:var(--sec)}
+.hh{background:var(--sec);color:var(--mut);padding:3px 10px;border-top:1px solid var(--bd);border-bottom:1px solid var(--bd)}
+.hh:first-child{border-top:0}
+.gap{display:block;width:100%;text-align:left;color:var(--mut);padding:2px 0 2px 92px;background:var(--sec);font-size:11px}
+.gap:hover{color:var(--fg)}
+.seg{display:inline-flex;border:1px solid var(--bd);border-radius:var(--rad);overflow:hidden;font-size:12px}
+.seg button{padding:2px 10px;color:var(--mut)} .seg button[aria-pressed=true]{background:var(--sec);color:var(--fg);font-weight:600}
+.dtools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 8px}
+.dtools h3{margin:0;flex:1}
+.why{margin:0 0 6px} .changes{margin:0 0 8px;padding-left:18px} .changes li{margin:2px 0}
+.stat{font-variant-numeric:tabular-nums} .stat .a{color:var(--add)} .stat .d{color:var(--del)}
+.hunk{display:grid;grid-template-columns:52px 1fr auto;gap:2px 10px;width:100%;text-align:left;padding:6px 0;border-top:1px solid var(--bd)}
+.hunk:hover .hd{text-decoration:underline}
+.hunk .tags{grid-column:2/4;display:flex;flex-wrap:wrap;gap:4px}
+.tag{font-family:var(--mono);font-size:11px;border:1px solid var(--bd);border-radius:4px;padding:0 5px;color:var(--mut)}
+.tag.gone{border-left:3px solid var(--del)} .tag.new{border-left:3px solid var(--add)}
+.warn{color:var(--mut);font-style:italic}
+.flag{color:var(--warning,#c26b00);font-weight:600}
+.deps li{margin:2px 0}
+mark{background:none;color:inherit;border-bottom:2px solid var(--s2);cursor:pointer}
+table{width:100%;border-collapse:collapse}
+td,th{text-align:left;vertical-align:top;padding:8px;border-bottom:1px solid var(--bd)}
+th{font-size:11px;color:var(--mut);font-weight:600}
+td.c1{width:34%} td.c3{width:150px}
+.files button{display:block;text-align:left;font-family:var(--mono);font-size:11px;color:var(--mut)}
+.files button:hover{color:var(--fg)}
+.empty{color:var(--mut);padding:20px 0}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--mut);margin:-4px 0 10px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+</style></head><body>
+<div class="top">
+ <div class="tabs" role="tablist">
+  <button role="tab" data-tab="files">Skill files</button>
+  <button role="tab" data-tab="rows">Adapter rows</button>
+  <button role="tab" data-tab="tools">T3 tools</button>
+ </div>
+ <input type="search" id="q" placeholder="Filter by path, Cursor name or T3 tool" aria-label="Filter">
+ <span class="meta" id="meta"></span>
+</div>
+<div id="view"></div>
+<script type="application/json" id="data">/*DATA*/null</script>
+<script>
+const D = JSON.parse(document.getElementById("data").textContent);
+const terms = D.terms.map((t) => ({ ...t, re: new RegExp(t.source, t.flags.includes("g") ? t.flags : t.flags + "g") }));
+const KIND = {
+  overridden: "Overridden: T3 ships its own text from overrides/",
+  mapped: "Mapped: ships upstream text, and the adapter maps its Cursor names",
+  untouched: "Untouched: ships exactly as upstream wrote it",
+};
+const SHORT = { overridden: "Overridden", mapped: "Mapped by adapter", untouched: "Untouched" };
+const state = { tab: "files", file: null, kinds: new Set(["overridden", "mapped"]), q: "", split: false, full: false };
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const inline = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+const flagCount = (f) => (f.flags ? f.flags.rows.length + f.flags.sections.length : 0);
+const sum = (list, key) => list.reduce((total, item) => total + item[key], 0);
+const sq = (kind) => `<i class="sq k-${kind}"></i>`;
+const upstreamUrl = (path) => `https://github.com/cursor/plugins/blob/${D.upstream || "main"}/pstack/${path}`;
+
+// Which rows and overridden files name each T3 tool.
+const toolIndex = new Map();
+const addTool = (name, ref) => toolIndex.set(name, [...(toolIndex.get(name) ?? []), ref]);
+D.rows.forEach((row) => row.tools.forEach((t) => addTool(t, { row })));
+D.files.forEach((file) => file.tools.forEach((t) => addTool(t, { file })));
+// Which files use each adapter row.
+const rowUsers = new Map();
+D.files.forEach((file) => file.terms.forEach((term) => term.rows.forEach((id) => rowUsers.set(id, new Set([...(rowUsers.get(id) ?? []), file.path])))));
+
+function matches(file) {
+  const q = state.q;
+  if (!q) return true;
+  return file.path.includes(q) || file.terms.some((t) => t.key.toLowerCase().includes(q)) || file.tools.some((t) => t.includes(q));
+}
+
+function go(tab, file) {
+  state.tab = tab;
+  if (file !== undefined) state.file = file;
+  history.replaceState(null, "", `#${tab}${state.file && tab === "files" ? "/" + state.file : ""}`);
+  render();
+}
+
+function render() {
+  document.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === state.tab));
+  const flagged = D.files.filter((f) => flagCount(f) > 0).length;
+  $("#meta").textContent = `upstream ${D.upstream.slice(0, 7)} · ${D.files.length} files · ${D.rows.length} adapter rows` + (flagged ? ` · ⚑ ${flagged} against decision 16` : "");
+  ({ files: renderFiles, rows: renderRows, tools: renderTools })[state.tab]();
+}
+
+function renderFiles() {
+  const counts = { overridden: 0, mapped: 0, untouched: 0 };
+  D.files.forEach((f) => counts[f.kind]++);
+  const shown = D.files.filter((f) => state.kinds.has(f.kind) && matches(f));
+  if (!state.file || !D.files.some((f) => f.path === state.file)) state.file = shown[0]?.path ?? null;
+  let list = "";
+  let skill = "";
+  for (const f of shown) {
+    if (f.skill !== skill) list += `<div class="grp">${esc((skill = f.skill))}</div>`;
+    const name = f.path.split("/").slice(2).join("/");
+    const n = f.kind === "overridden" ? `+${sum(f.hunks, "add")} −${sum(f.hunks, "del")}` : f.terms.length || "";
+    list += `<button class="item" data-file="${esc(f.path)}" aria-current="${f.path === state.file}">${sq(f.kind)}<span class="nm">${esc(name)}</span>${flagCount(f) ? '<span class="flag" title="Relies on an adapter row or section only it uses (decision 16)">⚑</span>' : ""}<span class="n">${n}</span></button>`;
+  }
+  $("#view").innerHTML = `
+    <div class="chips">${Object.keys(counts).map((k) => `<button class="chip" data-kind="${k}" aria-pressed="${state.kinds.has(k)}">${sq(k)}${SHORT[k]} <b>${counts[k]}</b></button>`).join("")}</div>
+    <div class="split"><div class="list">${list || '<div class="empty" style="padding:10px">No file matches.</div>'}</div>
+    <div class="pane" id="pane"></div></div>`;
+  const file = D.files.find((f) => f.path === state.file);
+  $("#pane").innerHTML = file ? fileDetail(file) : '<div class="empty">Pick a file.</div>';
+  $("[aria-current=true]")?.scrollIntoView({ block: "nearest" });
+}
+
+function fileDetail(f) {
+  let html = `<div class="card"><h2>${esc(f.path)}</h2><div class="what">${sq(f.kind)}${KIND[f.kind]}</div>
+    <a class="meta" href="${upstreamUrl(f.path)}" target="_blank" rel="noopener">Upstream file</a></div>`;
+  if (f.kind === "untouched") return html + '<div class="empty">No Cursor name in this file, so T3 reads it as written.</div>';
+  if (f.kind === "overridden") html += summary(f);
+  if (f.terms.length) {
+    html += `<div class="card"><h3 style="margin-top:0">Cursor names, and what T3 does instead</h3>`;
+    for (const t of f.terms) {
+      const rows = t.rows.map((id) => D.rows[id]);
+      html += `<div class="term"><div class="key"><code>${esc(t.key.replace(/`/g, ""))}</code>
+        <div class="lines">${t.lines.map((n) => `<button data-line="${n}">L${n}</button>`).join("")}</div></div>
+        <div>${rows.map((r) => `<div class="row-sec">${esc(r.section)} · adapter line ${r.line}</div><div>${inline(r.t3)}</div>`).join("") || '<span class="meta">No adapter row names it.</span>'}</div></div>`;
+    }
+    html += `</div>`;
+  }
+  if (f.tools.length) html += `<h3>T3 tools this override uses</h3><div class="toolset">${f.tools.map((t) => `<button data-tool="${t}">${t}</button>`).join("")}</div>`;
+  if (f.kind === "overridden") {
+    const seg = (key, labels) => `<div class="seg">${labels.map((label, k) => `<button data-diff="${key}" data-on="${k === 1}" aria-pressed="${state[key] === (k === 1)}">${label}</button>`).join("")}</div>`;
+    html += `<div class="dtools"><h3>Upstream → what T3 ships</h3>${seg("split", ["Unified", "Split"])}${seg("full", ["Changes", "Whole file"])}</div><div class="src">${diffView(f)}</div>`;
+  } else {
+    html += `<h3>Upstream text, Cursor names underlined</h3><div class="src">${f.text.split("\n").map((l, i) => `<div class="ln" id="L${i + 1}"><span class="no">${i + 1}</span><span class="sg"></span><span>${highlight(l)}</span></div>`).join("")}</div>`;
+  }
+  return html;
+}
+
+// What the override changes, in words from docs/OVERRIDES.md, then each hunk with what it drops and adds.
+function summary(f) {
+  const note = f.note
+    ? `<p class="why"><b>Why:</b> ${inline(f.note.why)}</p><ul class="changes">${f.note.changes.map((c) => `<li>${inline(c)}</li>`).join("")}</ul>`
+    : '<p class="warn">No summary in docs/OVERRIDES.md yet.</p>';
+  // Decision 16: a row or section only this override uses belongs in the override.
+  const only = '<span class="flag">⚑ Only this override uses it, so decision 16 moves it into the override.</span>';
+  const rowIds = [...new Set(f.terms.flatMap((t) => t.rows))];
+  const deps = [
+    ...f.sections.map((name) => `<li>The <b>${esc(name)}</b> section ${f.flags.sections.includes(name) ? only : ""}</li>`),
+    ...rowIds.map((id) => `<li><span class="row-sec">${esc(D.rows[id].section)}</span> ${inline(D.rows[id].cursor)} ${f.flags.rows.includes(id) ? only : ""}</li>`),
+  ];
+  const relies = `<h3>Relies on the adapter</h3>${deps.length ? `<ul class="changes deps">${deps.join("")}</ul>` : '<p class="meta">Nothing. Its T3 text is all in the override.</p>'}`;
+  const hunks = f.hunks.map((h, k) => {
+    const tags = h.generated
+      ? '<span class="meta">The adapter line generate.mjs adds under every skill title</span>'
+      : [...h.dropped.map((t) => `<span class="tag gone" title="Cursor name this hunk removes">${esc(t.replace(/`/g, ""))}</span>`),
+         ...h.tools.map((t) => `<span class="tag new" title="T3 tool this hunk adds">${esc(t)}</span>`)].join("");
+    return `<button class="hunk" data-hunk="${k}"><span class="mono meta">L${h.new[0]}</span><span class="hd">${esc(h.heading || "Front matter")}</span>
+      <span class="stat mono"><span class="a">+${h.add}</span> <span class="d">−${h.del}</span></span>${tags ? `<span class="tags">${tags}</span>` : ""}</button>`;
+  });
+  return `<div class="card"><h3 style="margin-top:0">What this override changes</h3>${note}${relies}
+    <h3>Hunks <span class="stat">· <span class="a">+${sum(f.hunks, "add")}</span> <span class="d">−${sum(f.hunks, "del")}</span> lines</span></h3>
+    <div class="legend"><span><i class="sq" style="background:var(--del)"></i>Cursor name removed</span><span><i class="sq" style="background:var(--add)"></i>T3 tool added</span></div>
+    ${hunks.join("")}</div>`;
+}
+
+function highlight(line) {
+  const spans = [];
+  for (const t of terms) for (const m of line.matchAll(t.re)) if (m[0]) spans.push([m.index, m.index + m[0].length]);
+  spans.sort((a, b) => a[0] - b[0]);
+  let out = "";
+  let at = 0;
+  for (const [s, e] of spans) {
+    if (s < at) continue;
+    out += esc(line.slice(at, s)) + `<mark>${esc(line.slice(s, e))}</mark>`;
+    at = e;
+  }
+  return out + esc(line.slice(at));
+}
+
+// Line numbers of each op: [old, new], with null on the side a line is missing from.
+function numbered(ops) {
+  let o = 0;
+  let n = 0;
+  return ops.map(([op]) => [op === "+" ? null : ++o, op === "-" ? null : ++n]);
+}
+
+// A git-style diff: a header per hunk, unchanged runs between hunks folded until clicked.
+function diffView(f) {
+  const nums = numbered(f.diff);
+  const gap = (a, b) => (a >= b ? "" : state.full ? diffRows(f.diff, nums, a, b) : `<button class="gap" data-gap="${a},${b}">⋯ ${b - a} unchanged lines</button>`);
+  let html = "";
+  let at = 0;
+  f.hunks.forEach((h, k) => {
+    html += gap(at, h.from) + `<div class="hh mono" id="hunk-${k}">@@ -${h.old.join(",")} +${h.new.join(",")} @@ ${esc(h.heading)}</div>` + diffRows(f.diff, nums, h.from, h.to);
+    at = h.to;
+  });
+  return html + gap(at, f.diff.length);
+}
+
+// Rows for ops[a..b). In a run of removed lines then added lines, each removed line pairs with the most similar
+// added line after the last pair, so each pair shows the words that changed.
+function diffRows(ops, nums, a, b) {
+  let html = "";
+  for (let i = a; i < b; ) {
+    if (ops[i][0] === "=") { html += row(ops[i][1], ops[i][1], nums[i]); i++; continue; }
+    const dels = [];
+    const adds = [];
+    while (i < b && ops[i][0] === "-") dels.push(i++);
+    while (i < b && ops[i][0] === "+") adds.push(i++);
+    const pairs = pair(ops, dels, adds).map(([d, p, shared]) => {
+      const [left, right] = shared ? words(shared) : [d !== undefined ? esc(ops[d][1]) : null, p !== undefined ? esc(ops[p][1]) : null];
+      return { d, p, left, right };
+    });
+    if (state.split) pairs.forEach(({ d, p, left, right }) => (html += splitRow(left, right, d !== undefined ? nums[d][0] : null, p !== undefined ? nums[p][1] : null)));
+    else {
+      pairs.forEach(({ d, left }) => d !== undefined && (html += `<div class="dl del"><span class="no">${nums[d][0]}</span><span class="no"></span><span class="sg">−</span><span>${left}</span></div>`));
+      pairs.forEach(({ p, right }) => p !== undefined && (html += `<div class="dl add" id="L${nums[p][1]}"><span class="no"></span><span class="no">${nums[p][1]}</span><span class="sg">+</span><span>${right}</span></div>`));
+    }
+  }
+  return html;
+}
+
+function row(left, right, [o, n]) {
+  if (state.split) return splitRow(esc(left), esc(right), o, n, true);
+  return `<div class="dl" id="L${n}"><span class="no">${o}</span><span class="no">${n}</span><span class="sg"></span><span>${esc(right)}</span></div>`;
+}
+
+function splitRow(left, right, o, n, same = false) {
+  const side = (text, no, cls) => (text === null ? '<span class="blank"></span><span class="blank"></span>' : `<span class="no ${same ? "" : cls}">${no}</span><span class="${same ? "" : cls}">${text}</span>`);
+  return `<div class="ds"${n !== null ? ` id="L${n}"` : ""}>${side(left, o, "del")}${side(right, n, "add")}</div>`;
+}
+
+const tokens = (s) => s.match(/\s+|\w+|[^\w\s]/g) ?? [];
+const space = (t) => /^\s+$/.test(t);
+
+// The tokens two lines share, by longest common subsequence of their words, and the share of words in common.
+function common(before, after) {
+  const [a, b] = [tokens(before), tokens(after)];
+  const [ia, ib] = [a, b].map((list) => list.flatMap((t, k) => (space(t) ? [] : [k])));
+  if (ia.length * ib.length > 400000) return null;
+  const lcs = Array.from({ length: ia.length + 1 }, () => new Uint16Array(ib.length + 1));
+  for (let i = ia.length - 1; i >= 0; i--) for (let j = ib.length - 1; j >= 0; j--) lcs[i][j] = a[ia[i]] === b[ib[j]] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
+  const keepA = new Set();
+  const keepB = new Set();
+  for (let i = 0, j = 0; i < ia.length && j < ib.length; ) {
+    if (a[ia[i]] === b[ib[j]]) { keepA.add(ia[i++]); keepB.add(ib[j++]); }
+    else if (lcs[i + 1][j] >= lcs[i][j + 1]) i++;
+    else j++;
+  }
+  return { a, b, keepA, keepB, score: lcs[0][0] / Math.max(ia.length, ib.length, 1) };
+}
+
+function pair(ops, dels, adds) {
+  const pairs = [];
+  let from = 0;
+  for (const d of dels) {
+    let best = null;
+    for (let k = from; k < adds.length; k++) {
+      const shared = common(ops[d][1], ops[adds[k]][1]);
+      if (shared && shared.score >= 0.4 && (!best || shared.score > best.shared.score)) best = { k, shared };
+    }
+    if (best) { pairs.push([d, adds[best.k], best.shared]); from = best.k + 1; }
+  }
+  const rows = [];
+  let di = 0;
+  let ai = 0;
+  for (const [d, p, shared] of pairs) {
+    while (dels[di] !== d) rows.push([dels[di++], undefined]);
+    while (adds[ai] !== p) rows.push([undefined, adds[ai++]]);
+    rows.push([d, p, shared]);
+    di++;
+    ai++;
+  }
+  while (di < dels.length) rows.push([dels[di++], undefined]);
+  while (ai < adds.length) rows.push([undefined, adds[ai++]]);
+  return rows;
+}
+
+// Mark the words of a paired line that the other line lacks. A space between two marked words joins the marks.
+function words({ a, b, keepA, keepB }) {
+  const mark = (list, keep) => {
+    const changed = (k) => (space(list[k]) ? k > 0 && k + 1 < list.length && changed(k - 1) && changed(k + 1) : !keep.has(k));
+    return list.map((t, k) => (changed(k) ? `<span class="wd">${esc(t)}</span>` : esc(t))).join("").replaceAll('</span><span class="wd">', "");
+  };
+  return [mark(a, keepA), mark(b, keepB)];
+}
+
+function renderRows() {
+  const q = state.q;
+  const rows = D.rows.filter((r) => !q || (r.cursor + r.t3 + r.section).toLowerCase().includes(q));
+  let html = `<div class="legend"><span>${sq("mapped")}Used by skill files that ship upstream's text</span></div><table><tr><th>Cursor name or pstack step</th><th>What T3 does</th><th>Used in</th></tr>`;
+  let section = "";
+  for (const r of rows) {
+    if (r.section !== section) html += `<tr><th colspan="3" style="padding-top:16px">${esc((section = r.section))}</th></tr>`;
+    const users = [...(rowUsers.get(r.id) ?? [])];
+    html += `<tr><td class="c1">${inline(r.cursor)}</td><td>${inline(r.t3)}</td><td class="c3 files">${users.map((p) => `<button data-open="${esc(p)}">${esc(p.replace(/^skills\//, ""))}</button>`).join("") || '<span class="meta">—</span>'}</td></tr>`;
+  }
+  $("#view").innerHTML = html + "</table>" + (rows.length ? "" : '<div class="empty">No row matches.</div>');
+}
+
+function renderTools() {
+  const q = state.q;
+  const names = [...toolIndex.keys()].sort().filter((t) => !q || t.includes(q));
+  let html = `<table><tr><th>T3 tool</th><th>Adapter rows that use it</th><th>Overrides that use it</th></tr>`;
+  for (const name of names) {
+    const refs = toolIndex.get(name);
+    const rows = refs.filter((r) => r.row).map((r) => `<div><span class="row-sec">${esc(r.row.section)}</span> ${inline(r.row.cursor)}</div>`);
+    const files = refs.filter((r) => r.file).map((r) => `<button data-open="${esc(r.file.path)}">${esc(r.file.path.replace(/^skills\//, ""))}</button>`);
+    html += `<tr id="tool-${name}"><td><code>${name}</code></td><td>${rows.join("") || '<span class="meta">—</span>'}</td><td class="files">${files.join("") || '<span class="meta">—</span>'}</td></tr>`;
+  }
+  $("#view").innerHTML = html + "</table>";
+}
+
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button,mark");
+  if (!b) return;
+  if (b.dataset.tab) go(b.dataset.tab);
+  else if (b.dataset.file) go("files", b.dataset.file);
+  else if (b.dataset.open) { const f = D.files.find((x) => x.path === b.dataset.open); state.kinds.add(f.kind); go("files", f.path); }
+  else if (b.dataset.kind) { state.kinds.has(b.dataset.kind) ? state.kinds.delete(b.dataset.kind) : state.kinds.add(b.dataset.kind); render(); }
+  else if (b.dataset.tool) { state.q = b.dataset.tool; $("#q").value = state.q; go("tools"); }
+  else if (b.dataset.line) jump(document.getElementById("L" + b.dataset.line) ?? unfold(Number(b.dataset.line)));
+  else if (b.dataset.hunk) jump(document.getElementById("hunk-" + b.dataset.hunk));
+  else if (b.dataset.diff) { state[b.dataset.diff] = b.dataset.on === "true"; render(); }
+  else if (b.dataset.gap) {
+    const f = D.files.find((x) => x.path === state.file);
+    const [a, z] = b.dataset.gap.split(",").map(Number);
+    b.outerHTML = diffRows(f.diff, numbered(f.diff), a, z);
+  } else if (b.tagName === "MARK") {
+    const key = terms.find((t) => new RegExp(t.source, t.flags.replace("g", "")).test(b.textContent))?.key;
+    const card = [...document.querySelectorAll(".term .key code")].find((c) => key && c.textContent === key.replace(/`/g, ""));
+    card?.closest(".term").scrollIntoView({ block: "center" });
+  }
+});
+function jump(el) {
+  if (!el) return;
+  el.scrollIntoView({ block: "center" });
+  el.classList.add("flash");
+  setTimeout(() => el.classList.remove("flash"), 1200);
+}
+
+// Open the folded run that holds shipped line n, and return that line.
+function unfold(n) {
+  const f = D.files.find((x) => x.path === state.file);
+  if (f?.kind !== "overridden") return null;
+  const nums = numbered(f.diff);
+  const gap = [...document.querySelectorAll("[data-gap]")].find((g) => {
+    const [a, z] = g.dataset.gap.split(",").map(Number);
+    return nums.slice(a, z).some(([, m]) => m === n);
+  });
+  gap?.click();
+  return document.getElementById("L" + n);
+}
+
+$("#q").addEventListener("input", (e) => { state.q = e.target.value.trim().toLowerCase(); state.file = null; render(); });
+const [tab, ...rest] = location.hash.slice(1).split("/");
+if (["files", "rows", "tools"].includes(tab)) { state.tab = tab; state.file = rest.join("/") || null; }
+if (state.file) state.kinds.add(D.files.find((f) => f.path === state.file)?.kind ?? "mapped");
+render();
+</script>
+</body></html>

@@ -3,3 +3,4 @@ node_modules/
 generate.log
 body.md
 dist/
+map.html
