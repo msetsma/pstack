@@ -21,6 +21,15 @@ Why: upstream copies uncommitted changes into each adversary's worktree. A T3 wo
 - Each adversary creates its own branch from the snapshot SHA and checks that `HEAD` matches it.
 - Adds cleanup: delete the snapshot ref and each adversary branch once its worktree is free, and tell the user which branches remain.
 
+## skills/poteto-mode/playbooks/autonomous-run.md
+
+Why: upstream wakes the run with Cursor's `/loop` and a watcher subagent. T3 wakes a thread itself, and its wakes survive a server restart, so the run needs no T3 workflow (decision 17 applies only to a playbook that ships one).
+
+- Replaces step 2's wake mechanism: `watch_pull_request` for a PR, the `delegate_task` result's wait for a child, `t3_background_wait` for a background command, and `schedule_task` for any other event and the heartbeat.
+- Bans sleep loops, `--watch` flags, watcher subagents and `task_status` polls.
+- Without those tools, keeps working in the turn and says that nothing will wake the run.
+- Adds step 7: unwatch each PR and delete each heartbeat when the run ends.
+
 ## skills/poteto-mode/playbooks/babysit.md
 
 Why: upstream waits for a PR with a polling watcher. T3 wakes the thread when a check or review changes.
