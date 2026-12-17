@@ -2,9 +2,17 @@
 
 # pstack for T3 Code
 
-This repository packages [pstack](https://github.com/cursor/plugins/tree/main/pstack), by [poteto](https://x.com/poteto), for [T3 Code](https://t3.codes). This repository adds a T3 adapter, T3 versions of the few skill files that need them, a generator that builds one flat `skills/` folder for every provider in T3, and a weekly sync from upstream.
+[pstack](https://github.com/cursor/plugins/tree/main/pstack), by [poteto](https://x.com/poteto), is a set of skills that teach a coding agent to work like a careful senior engineer: plan, compare designs, prove a change works, and see a PR through review. It is written for Cursor, and its skills name Cursor's tools. This repository makes it run in [T3 Code](https://t3.codes), for every provider T3 runs, from one install.
 
-Read [upstream's README](./upstream/pstack/README.md) for what pstack does and how to use it. [FEATURES.md](./docs/FEATURES.md) says what T3 users get, [DECISIONS.md](./docs/DECISIONS.md) holds the decisions, and [PLAN.md](./docs/PLAN.md) orders the work.
+Each skill file reaches T3 in one of three ways:
+
+- **As written.** Most files are advice that works anywhere.
+- **Translated.** A file that names a Cursor tool keeps upstream's text. Every skill reads one adapter, [`adapters/t3.md`](./adapters/t3.md), that maps each Cursor name to what T3 offers.
+- **Rewritten.** Where T3 works differently, such as waking an agent when a PR changes instead of polling, the file ships a T3 version from `overrides/`.
+
+Both upstream pstack and T3 keep changing, and a change on either side can move a file between those three. Weekly jobs check both, and [PLAN.md](./docs/PLAN.md) step 9 adds a skill that drafts the edits each change needs.
+
+[Upstream's README](./upstream/pstack/README.md) says how to use pstack. [FEATURES.md](./docs/FEATURES.md) holds the goal and what T3 users get, and [DECISIONS.md](./docs/DECISIONS.md) holds the rules.
 
 ## Install
 
