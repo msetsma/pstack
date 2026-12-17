@@ -10,6 +10,8 @@
  --sans:var(--font-sans,system-ui,sans-serif);--mono:var(--font-mono,ui-monospace,monospace)}
 @media (prefers-color-scheme:dark){:root{--s1:#338ced;--s2:#e76624;--add:#3fb950;--del:#f85149;--fg:var(--foreground,#ececec);--mut:var(--muted-foreground,#9c9c9c);
  --bd:var(--border,#333);--card-bg:var(--card,#1d1d1d);--sec:var(--secondary,#262626);--code-bg:var(--code-background,#242424)}}
+/* Opened straight from disk there are no theme variables, so let the browser pick its light or dark canvas to match. */
+:root{color-scheme:light dark}
 *{box-sizing:border-box}
 body{margin:0;font-family:var(--sans);font-size:13px;line-height:1.5;color:var(--fg)}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
