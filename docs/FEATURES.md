@@ -71,7 +71,7 @@ Done when setup on a T3 host with one provider and on one with two providers wri
 ## Claude workflows and T3 workflows
 
 - A **Claude workflow** for work you start and watch in one sitting: reviews, audits, bakeoffs, migrations. Fast fan-out with control flow based on results.
-- A **T3 workflow** for work that must survive a restart, waits on PRs or people, runs on a trigger, or must never repeat a side effect. Started only when the user asks, as T3 requires.
+- A **T3 workflow** for work that must survive a restart, waits on PRs or people, runs on a trigger, or must never repeat a side effect. A playbook that ships one starts it without being asked ([decision 17](DECISIONS.md)). Any other T3 workflow starts only when the user asks.
 - **Both** when a long T3 workflow has a heavy stage. Its `agent` step starts a thread that runs its own Claude workflow.
 
 Done when the adapter states the rule, and one playbook runs as a T3 workflow that survives a server restart.

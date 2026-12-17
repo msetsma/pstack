@@ -2,6 +2,28 @@
 
 Each file in `overrides/` replaces the upstream file at the same path. This page says what each one changes and why. `scripts/map.mjs` shows each summary above that file's diff, and its test fails when an override has no section here. When you change an override, update its section.
 
+## automations/benny/FOR_AGENTS.md
+
+Why: upstream's intent doc describes two Cursor Automations on a Slack channel. In T3 benny is one T3 workflow on the project's tracker issues.
+
+- Restates the intent for tracker issues: one run per new issue, triage then repro, one comment per half, posted by the run.
+- Moves user configuration to `.agents/benny/`, and sends the agent to `setup-benny` and the adapter's benny section.
+
+## automations/benny/README.md
+
+Why: upstream's setup steps point Cursor at the pack and enable a Cursor plugin.
+
+- Sets benny up in T3: turn on workflows, ask the agent to set it up, keep configuration in `.agents/benny/`, and test with a harmless issue.
+
+## automations/benny/skills/setup-benny/SKILL.md
+
+Why: upstream copies the pack into `.cursor/automations/`, enables pstack in `.cursor/settings.json`, and creates two Cursor Automations with `/automate`. None of these exist in T3.
+
+- Checks that T3 workflows are on and that pstack is installed globally, in place of the copy and the project-scoped plugin.
+- Keeps configuration in `.agents/benny/`, with no `slack` section, and asks for report labels and T3 models in place of Slack channels and Cursor slugs.
+- Installs `t3-workflows/pstack-benny.ts` as `~/.t3/workflows/pstack-benny-<repo>.ts` and fills its `SETUP`, in place of `/automate`.
+- Replaces the Slack thread-safety test with an issue test: one run, at most one comment per half, and no agent writes.
+
 ## skills/arena/SKILL.md
 
 Why: upstream starts its runners and judge with Cursor's `Task` tool and reads Cursor's models rule.
@@ -21,6 +43,32 @@ Why: upstream copies uncommitted changes into each adversary's worktree. A T3 wo
 - Each adversary creates its own branch from the snapshot SHA and checks that `HEAD` matches it.
 - Adds cleanup: delete the snapshot ref and each adversary branch once its worktree is free, and tell the user which branches remain.
 
+## skills/poteto-mode/playbooks/autonomous-run.md
+
+Why: upstream wakes the run with Cursor's `/loop` and a watcher subagent. T3 wakes a thread itself, and its wakes survive a server restart, so the run needs no T3 workflow (decision 17 applies only to a playbook that ships one).
+
+- Replaces step 2's wake mechanism: `watch_pull_request` for a PR, the `delegate_task` result's wait for a child, `t3_background_wait` for a background command, and `schedule_task` for any other event and the heartbeat.
+- Bans sleep loops, `--watch` flags, watcher subagents and `task_status` polls.
+- Without those tools, keeps working in the turn and says that nothing will wake the run.
+- Adds step 7: unwatch each PR and delete each heartbeat when the run ends.
+
+## skills/poteto-mode/playbooks/autopilot-full.md
+
+Why: upstream runs each owner as a Cursor cloud agent and audits them with an hourly `/loop`. In T3 the whole playbook runs as a T3 workflow, which survives a restart, waits on PRs and people, and pauses on a stuck agent.
+
+- Runs the playbook as the `pstack-autopilot` T3 workflow from `t3-workflows/` with `mode: "full"`, by decision 17. The run is the root: it asks for the go, starts one owner per PR in its own worktree, has a separate verifier check each head, loops blockers back to the owner, and has the owner merge what cleared.
+- Step 1's operator-kept PRs go in as `operatorGated`, and stop at merge-ready.
+- Owners are agents in their own worktrees, not cloud agents. Their decision trail lives in their branch or thread, since the run is the root's store.
+- The engine replaces step 6's hourly audit: time and idle limits, and a pause for each stuck or failed agent.
+- `t3 workflow cancel` is step 7's stop.
+
+## skills/poteto-mode/playbooks/autopilot-stack.md
+
+Why: it runs autopilot-full without merging, so in T3 it starts the same workflow.
+
+- Starts `pstack-autopilot` with `mode: "stack"`. Nothing merges, each PR stops at verified, and an item that depends on one other item branches from it.
+- The no-merge rule reaches every agent through its brief, since there are no loop ticks.
+
 ## skills/poteto-mode/playbooks/babysit.md
 
 Why: upstream waits for a PR with a polling watcher. T3 wakes the thread when a check or review changes.
@@ -31,6 +79,14 @@ Why: upstream waits for a PR with a polling watcher. T3 wakes the thread when a 
 - Bans sleep loops, `--watch` flags and watcher subagents. The `watch-pr` script runs only with `--status-only`.
 - Replies to review threads with `pull_request_respond`. Unwatches and deletes check-ins when the babysit ends.
 - Never merges or arms auto-merge.
+
+## skills/poteto-mode/playbooks/multi-phase-plan.md
+
+Why: upstream ends at the plan, and a Cursor run that carries it on dies with the chat. In T3 the plan can run as a T3 workflow, which survives a restart and waits for the operator's go and each merge.
+
+- Adds step 6: once step 1 says a plan is needed, run the plan as the `pstack-multi-phase-plan` T3 workflow from `t3-workflows/`, which ships in the harness skill. The user doesn't ask for it (decision 17).
+- Starts it as the adapter's Workflows section says, which needs T3 workflows on and never falls back to the thread. It names the planner and builder roles and the key `plan/<slug>/`, so a second start returns the same run.
+- The workflow plans, asks for the go, builds each PR in its own worktree once the PRs it depends on merge, and never merges.
 
 ## skills/poteto-mode/playbooks/opening-a-pr.md
 

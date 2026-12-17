@@ -25,6 +25,7 @@ Skills have no plugin prefix, so you type `/poteto-mode` in every provider. [pst
 | `upstream/UPSTREAM` | The upstream commit that `upstream/pstack/` matches. |
 | `adapters/t3.md` | The T3 adapter. It maps each Cursor name in the skills to T3 Code. |
 | `overrides/` | T3 versions of upstream files, such as `skills/setup-pstack/SKILL.md`. Each replaces the upstream file at the same path in `dist/`. `overrides/pins.json` pins each one to the sha256 of the upstream file it replaced. [OVERRIDES.md](./docs/OVERRIDES.md) says what each one changes and why. |
+| `t3-workflows/` | T3 workflow files, such as `pstack-multi-phase-plan.ts`. They ship in the `pstack-harness` skill, and a playbook copies one into `~/.t3/workflows/` when the user asks for a run that survives a restart. |
 | `adapters/t3-tools.txt` | T3's tool names. The generator fails when `t3.md` names a T3 tool that is not in it. |
 | `adapters/t3-tools-skipped.txt` | T3 tools that no skill uses, each with the reason. The drift check does not report them as new. |
 | `adapters/T3CODE` | The T3 Code commit the adapter was last checked against, as `upstream/UPSTREAM` records upstream's. |

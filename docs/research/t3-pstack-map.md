@@ -40,7 +40,7 @@ Only the base rows apply to the principle skills, the writing skills (unslop, te
 The two overlap. This is the rule the adapter will state.
 
 - **Claude workflow** (the `Workflow` tool, which ultracode turns on by default) for work you start and watch in one sitting: reviews, audits, design bakeoffs, migrations. Fast fan-out, control flow based on results, Claude models only, ends with the session.
-- **T3 workflow** for work that must survive a restart, waits on PRs or people, runs on a schedule or webhook, or must never repeat a side effect. Only on an explicit request, because T3 asks agents to start workflows only when asked.
+- **T3 workflow** for work that must survive a restart, waits on PRs or people, runs on a schedule or webhook, or must never repeat a side effect. Only on an explicit request, because T3 asks agents to start workflows only when asked. [Decision 17](../DECISIONS.md) later made a playbook that ships a T3 workflow count as that request.
 - **Both** when a long T3 run has heavy stages. A workflow `agent` step starts a Claude thread, and [decision 3](../DECISIONS.md) decides whether that thread gets ultracode.
 
 When ultracode is on, pstack's fan-out skills (swarm, interrogate, arena, review) run as Claude workflows for their Claude seats. The models rule maps straight onto `agent({model, effort})`.
