@@ -19,7 +19,7 @@ const Model = Schema.Struct({
 });
 
 const Payload = Schema.Struct({
-  // The repository's absolute folder, or its T3 project id.
+  // The repository's absolute folder, or its T3 project id. T3 must have the folder as a project, or the first agent step fails.
   project: Schema.String,
   // What the plan changes, in the user's words.
   goal: Schema.String,

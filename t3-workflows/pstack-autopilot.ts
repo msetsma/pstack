@@ -33,7 +33,7 @@ const Item = Schema.Struct({
 });
 
 const Payload = Schema.Struct({
-  // The repository's absolute folder, or its T3 project id.
+  // The repository's absolute folder, or its T3 project id. T3 must have the folder as a project, or the first agent step fails.
   project: Schema.String,
   // `full` runs autopilot-full and merges. `stack` runs autopilot-stack and stops every PR at verified.
   mode: Schema.Literals(["full", "stack"]),

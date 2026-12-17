@@ -79,7 +79,7 @@ Tell the user that `.agents/benny/` must be committed on the default branch befo
 Then install the workflow, once the user asks you to:
 
 1. Copy [`pstack-benny.ts`](../../../../t3-workflows/pstack-benny.ts) to `~/.t3/workflows/pstack-benny-<repo>.ts`, or into the folder `T3CODE_WORKFLOWS` names. `<repo>` is the repository's name in lowercase words joined by hyphens.
-2. In the copy, fill `SETUP`: `name` as `pstack-benny-<repo>`, `project` as the repository's absolute folder, `harness` as the absolute folder of the installed `pstack-harness` skill, `config`, `labels`, `base` as `origin/<default branch>`, and `triageModel` and `reproduceModel` as `{instanceId, model, options}` objects, as step 3 of the adapter's "Start a playbook's T3 workflow" says. Change nothing else.
+2. In the copy, fill `SETUP`: `name` as `pstack-benny-<repo>`, `project` as the repository's absolute folder, which T3 must have as a project (step 4 of that adapter section says how to check and add it), `harness` as the absolute folder of the installed `pstack-harness` skill, `config`, `labels`, `base` as `origin/<default branch>`, and `triageModel` and `reproduceModel` as `{instanceId, model, options}` objects, as step 3 of the adapter's "Start a playbook's T3 workflow" says. Change nothing else.
 3. If an installed copy already exists and `t3 workflow list --json` shows a run of it that is running, waiting or paused, ask before you replace it.
 4. Run `t3 workflow list --json` and check that the server loaded the workflow. The Workflows page shows a file that failed to load.
 

@@ -22,7 +22,7 @@ type ModelT = typeof Model.Type;
 const SETUP = {
   // The workflow's name. setup-benny sets it to pstack-benny-<repo>, so each repository gets its own.
   name: "pstack-benny",
-  // The repository's absolute folder, or its T3 project id. Empty: no trigger.
+  // The repository's absolute folder, or its T3 project id. T3 must have the folder as a project. Empty: no trigger.
   project: "",
   // The installed pstack-harness skill's absolute folder, which holds the T3 adapter and the benny pack.
   harness: "<skills>/pstack-harness",
