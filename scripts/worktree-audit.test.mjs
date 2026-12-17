@@ -10,14 +10,25 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "..", "overrides", "skills", "poteto-mode", "scripts", "worktree-audit.sh");
-const hasBash = spawnSync("bash", ["--version"]).status === 0;
+// On Windows, `bash` on the PATH can be WSL's, which can't read a Windows path. Prefer Git for Windows' bash, and
+// use any bash only once it can read this script by its path.
+function findBash() {
+  const candidates = ["bash"];
+  if (process.platform === "win32") {
+    const execPath = spawnSync("git", ["--exec-path"], { encoding: "utf8" }).stdout?.trim();
+    if (execPath) candidates.unshift(join(execPath, "..", "..", "..", "bin", "bash.exe"));
+  }
+  return candidates.find((bash) => spawnSync(bash, ["-c", 'test -f "$1"', "_", SCRIPT]).status === 0);
+}
+const BASH = findBash();
 
+// The test runs no hooks from the user's git config: they could fail under whichever bash comes first on the PATH.
 const git = (cwd, ...args) => {
-  const { status, stderr } = spawnSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", ...args], { cwd, encoding: "utf8" });
+  const { status, stderr } = spawnSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", "-c", `core.hooksPath=${join(cwd, ".no-hooks")}`, ...args], { cwd, encoding: "utf8" });
   assert.equal(status, 0, stderr);
 };
 
-test("lists a worktree whose path has a space", { skip: !hasBash && "bash is not installed" }, () => {
+test("lists a worktree whose path has a space", { skip: !BASH && "no bash that can read this script is installed" }, () => {
   const dir = mkdtempSync(join(tmpdir(), "pstack audit "));
   try {
     const repo = join(dir, "main repo");
@@ -26,7 +37,7 @@ test("lists a worktree whose path has a space", { skip: !hasBash && "bash is not
     git(repo, "add", "a.txt");
     git(repo, "commit", "-q", "-m", "init");
     git(repo, "worktree", "add", "-q", "-b", "side", join(dir, "side tree"));
-    const { status, stdout, stderr } = spawnSync("bash", [SCRIPT, "-b", "main", repo], { encoding: "utf8", env: { ...process.env, PATH: process.env.PATH } });
+    const { status, stdout, stderr } = spawnSync(BASH, [SCRIPT, "-b", "main", repo], { encoding: "utf8", env: { ...process.env, PATH: process.env.PATH } });
     assert.equal(status, 0, stderr);
     const rows = stdout.split("\n").filter((line) => line.includes("\t") && !line.startsWith("SIZE"));
     assert.equal(rows.length, 1, stdout);

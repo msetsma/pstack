@@ -49,7 +49,7 @@ Post the upstream findings, kinds 1 to 3, on the open sync PR. Post the T3 findi
 
 Never write the PR or issue body. `sync-upstream.yml` and `t3-tools.yml` rewrite those on every run. Post a comment of your own, and on later runs edit that comment in place:
 
-1. Find your earlier comment: `gh api repos/{owner}/{repo}/issues/<number>/comments --paginate --jq '.[] | select(.body | startswith("<!-- pstack:maintain-report -->")) | .id'`. A PR's comments use the same issues endpoint.
+1. Find your earlier comment, one with the marker that your own account wrote. Get your login with `gh api user --jq .login`, then run `gh api repos/{owner}/{repo}/issues/<number>/comments --paginate --jq '.[] | select(.user.login == "<login>" and (.body | startswith("<!-- pstack:maintain-report -->"))) | .id'`. A PR's comments use the same issues endpoint. Never edit a marker comment someone else wrote: post your own.
 2. With an id, edit it: `gh api -X PATCH repos/{owner}/{repo}/issues/comments/<id> -F body=@<report file>`. Without one, post it: `gh pr comment <number> --body-file <report file>` or `gh issue comment <number> --body-file <report file>`.
 3. Keep the comment's URL for step 4.
 

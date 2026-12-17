@@ -5,7 +5,7 @@
 // system's temporary folder, which it keeps so the skill can read upstream's new files and T3's history there.
 // Usage: node scripts/maintain.mjs [--upstream-ref <ref>] [--t3-ref <ref>] [--t3code-remote <url or path>]
 //   --upstream-ref  cursor/plugins ref to compare with. Default: the commit the open sync PR's branch,
-//                   origin/sync/upstream, syncs to, or else main.
+//                   origin/sync/upstream, syncs to, or else main. Finding the open PR needs gh.
 //   --t3-ref        pingdotgg/t3code ref to compare with. Default: main.
 //   --t3code-remote where to fetch T3 Code from, such as a local clone. Default: GitHub.
 // A test copy passes folders instead: --root <repo> --upstream-old <dir> --upstream-new <dir> --t3-old <dir> --t3-new <dir>.
@@ -34,9 +34,18 @@ const SYNC_BRANCH = "origin/sync/upstream";
 const git = (cwd, ...rest) => execFileSync("git", ["-c", "core.autocrlf=false", ...rest], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 const pinned = (path) => readFileSync(path, "utf8").match(/^commit: (\S+)$/m)?.[1];
 
+// The sync branch counts only while its PR is open: a merged or closed PR leaves the branch behind, stale.
+function syncPrOpen() {
+  const found = spawnSync("gh", ["pr", "list", "--head", "sync/upstream", "--state", "open", "--json", "number", "--jq", "length"], { cwd: ROOT, encoding: "utf8" });
+  if (found.error || found.status !== 0) {
+    throw new Error(`gh could not list the open sync PR: ${found.error?.message ?? found.stderr.trim()}. Pass --upstream-ref to skip this lookup.`);
+  }
+  return Number(found.stdout.trim()) > 0;
+}
+
 function defaultUpstreamRef() {
   const found = spawnSync("git", ["rev-parse", "--verify", "-q", SYNC_BRANCH], { cwd: ROOT, encoding: "utf8" });
-  if (found.status !== 0) return "main";
+  if (found.status !== 0 || !syncPrOpen()) return "main";
   return git(ROOT, "show", `${SYNC_BRANCH}:upstream/UPSTREAM`).match(/^commit: (\S+)$/m)[1];
 }
 
