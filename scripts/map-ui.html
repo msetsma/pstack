@@ -79,6 +79,8 @@ h3{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)
 .tag{font-family:var(--mono);font-size:11px;border:1px solid var(--bd);border-radius:4px;padding:0 5px;color:var(--mut)}
 .tag.gone{border-left:3px solid var(--del)} .tag.new{border-left:3px solid var(--add)}
 .warn{color:var(--mut);font-style:italic}
+.flag{color:var(--warning,#c26b00);font-weight:600}
+.deps li{margin:2px 0}
 mark{background:none;color:inherit;border-bottom:2px solid var(--s2);cursor:pointer}
 table{width:100%;border-collapse:collapse}
 td,th{text-align:left;vertical-align:top;padding:8px;border-bottom:1px solid var(--bd)}
@@ -114,6 +116,7 @@ const state = { tab: "files", file: null, kinds: new Set(["overridden", "mapped"
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const inline = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+const flagCount = (f) => (f.flags ? f.flags.rows.length + f.flags.sections.length : 0);
 const sum = (list, key) => list.reduce((total, item) => total + item[key], 0);
 const sq = (kind) => `<i class="sq k-${kind}"></i>`;
 const upstreamUrl = (path) => `https://github.com/cursor/plugins/blob/${D.upstream || "main"}/pstack/${path}`;
@@ -142,7 +145,8 @@ function go(tab, file) {
 
 function render() {
   document.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === state.tab));
-  $("#meta").textContent = `upstream ${D.upstream.slice(0, 7)} · ${D.files.length} files · ${D.rows.length} adapter rows`;
+  const flagged = D.files.filter((f) => flagCount(f) > 0).length;
+  $("#meta").textContent = `upstream ${D.upstream.slice(0, 7)} · ${D.files.length} files · ${D.rows.length} adapter rows` + (flagged ? ` · ⚑ ${flagged} against decision 16` : "");
   ({ files: renderFiles, rows: renderRows, tools: renderTools })[state.tab]();
 }
 
@@ -157,7 +161,7 @@ function renderFiles() {
     if (f.skill !== skill) list += `<div class="grp">${esc((skill = f.skill))}</div>`;
     const name = f.path.split("/").slice(2).join("/");
     const n = f.kind === "overridden" ? `+${sum(f.hunks, "add")} −${sum(f.hunks, "del")}` : f.terms.length || "";
-    list += `<button class="item" data-file="${esc(f.path)}" aria-current="${f.path === state.file}">${sq(f.kind)}<span class="nm">${esc(name)}</span><span class="n">${n}</span></button>`;
+    list += `<button class="item" data-file="${esc(f.path)}" aria-current="${f.path === state.file}">${sq(f.kind)}<span class="nm">${esc(name)}</span>${flagCount(f) ? '<span class="flag" title="Relies on an adapter row or section only it uses (decision 16)">⚑</span>' : ""}<span class="n">${n}</span></button>`;
   }
   $("#view").innerHTML = `
     <div class="chips">${Object.keys(counts).map((k) => `<button class="chip" data-kind="${k}" aria-pressed="${state.kinds.has(k)}">${sq(k)}${SHORT[k]} <b>${counts[k]}</b></button>`).join("")}</div>
@@ -198,6 +202,14 @@ function summary(f) {
   const note = f.note
     ? `<p class="why"><b>Why:</b> ${inline(f.note.why)}</p><ul class="changes">${f.note.changes.map((c) => `<li>${inline(c)}</li>`).join("")}</ul>`
     : '<p class="warn">No summary in docs/OVERRIDES.md yet.</p>';
+  // Decision 16: a row or section only this override uses belongs in the override.
+  const only = '<span class="flag">⚑ Only this override uses it, so decision 16 moves it into the override.</span>';
+  const rowIds = [...new Set(f.terms.flatMap((t) => t.rows))];
+  const deps = [
+    ...f.sections.map((name) => `<li>The <b>${esc(name)}</b> section ${f.flags.sections.includes(name) ? only : ""}</li>`),
+    ...rowIds.map((id) => `<li><span class="row-sec">${esc(D.rows[id].section)}</span> ${inline(D.rows[id].cursor)} ${f.flags.rows.includes(id) ? only : ""}</li>`),
+  ];
+  const relies = `<h3>Relies on the adapter</h3>${deps.length ? `<ul class="changes deps">${deps.join("")}</ul>` : '<p class="meta">Nothing. Its T3 text is all in the override.</p>'}`;
   const hunks = f.hunks.map((h, k) => {
     const tags = h.generated
       ? '<span class="meta">The adapter line generate.mjs adds under every skill title</span>'
@@ -206,7 +218,7 @@ function summary(f) {
     return `<button class="hunk" data-hunk="${k}"><span class="mono meta">L${h.new[0]}</span><span class="hd">${esc(h.heading || "Front matter")}</span>
       <span class="stat mono"><span class="a">+${h.add}</span> <span class="d">−${h.del}</span></span>${tags ? `<span class="tags">${tags}</span>` : ""}</button>`;
   });
-  return `<div class="card"><h3 style="margin-top:0">What this override changes</h3>${note}
+  return `<div class="card"><h3 style="margin-top:0">What this override changes</h3>${note}${relies}
     <h3>Hunks <span class="stat">· <span class="a">+${sum(f.hunks, "add")}</span> <span class="d">−${sum(f.hunks, "del")}</span> lines</span></h3>
     <div class="legend"><span><i class="sq" style="background:var(--del)"></i>Cursor name removed</span><span><i class="sq" style="background:var(--add)"></i>T3 tool added</span></div>
     ${hunks.join("")}</div>`;

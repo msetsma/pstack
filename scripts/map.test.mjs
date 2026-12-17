@@ -14,18 +14,21 @@ const MAP = join(dirname(fileURLToPath(import.meta.url)), "map.mjs");
 const skill = (name, body) => `---\nname: ${name}\ndescription: A test skill.\n---\n\n# ${name}\n\n${body}\n`;
 const sha256 = (text) => createHash("sha256").update(text).digest("hex");
 const gamma = skill("gamma", "Wait with `/loop`.");
+const delta = skill("delta", "Ask the user.");
 
 const COPY = {
   "pstack/skills/alpha/SKILL.md": skill("alpha", "Spawn a `Task`."),
   "pstack/skills/beta/SKILL.md": skill("beta", "No Cursor names here."),
   "pstack/skills/gamma/SKILL.md": gamma,
+  "pstack/skills/delta/SKILL.md": delta,
+  "overrides/skills/delta/SKILL.md": skill("delta", "Spawn a `Task` as the Seats section says, then ask with `AskQuestion`."),
   "pstack/agents/poteto-agent.md": "# poteto-agent\n",
   "pstack/docs/guide/README.md": "# Guide\n",
   "pstack/README.md": "# pstack\n",
   "pstack/LICENSE": "MIT\n",
   "overrides/skills/gamma/SKILL.md": skill("gamma", "Call `watch_pull_request`, then end your turn."),
-  "overrides/pins.json": JSON.stringify({ "skills/gamma/SKILL.md": sha256(gamma) }),
-  "t3.md": ["## Tools", "", "| Cursor | T3 Code |", "| --- | --- |", "| `Task` | Your session's subagent tool. |", "| A `/loop` wake | Call `watch_pull_request`. |", ""].join("\n"),
+  "overrides/pins.json": JSON.stringify({ "skills/gamma/SKILL.md": sha256(gamma), "skills/delta/SKILL.md": sha256(delta) }),
+  "t3.md": ["## Tools", "", "| Cursor | T3 Code |", "| --- | --- |", "| `Task` | Your session's subagent tool. |", "| A `/loop` wake | Call `watch_pull_request`. |", "| `AskQuestion` | Your session's question tool. |", "", "## Seats", "", "How every seat runs.", ""].join("\n"),
   "t3-tools.txt": "watch_pull_request\n",
   "OVERRIDES.md": "# Overrides\n\n## skills/gamma/SKILL.md\n\nWhy: T3 wakes the thread.\n\n- Waits with `watch_pull_request`.\n",
 };
@@ -91,6 +94,18 @@ test("docs/OVERRIDES.md has one section for each pinned override", () => {
   const pinned = Object.keys(JSON.parse(readFileSync(join(root, "overrides", "pins.json"), "utf8"))).sort();
   const notes = [...readFileSync(join(root, "docs", "OVERRIDES.md"), "utf8").matchAll(/^## (.+)$/gm)].map(([, path]) => path.trim()).sort();
   assert.deepEqual(notes, pinned);
+});
+
+test("flags an adapter row or section that only one override uses (decision 16)", () => {
+  const data = map();
+  const { sections, flags, terms } = byPath(data)["skills/delta/SKILL.md"];
+  assert.deepEqual(sections, ["Seats"]);
+  assert.deepEqual(flags.sections, ["Seats"]);
+  const ask = terms.find((term) => term.key === "`AskQuestion`").rows[0];
+  const task = terms.find((term) => term.key === "`Task`").rows[0];
+  // alpha ships upstream's text and also uses the `Task` row, so that row is shared and stays in the adapter.
+  assert.deepEqual(flags.rows, [ask]);
+  assert.ok(!flags.rows.includes(task));
 });
 
 test("the page embeds the data so a closing script tag in a skill cannot end it", () => {

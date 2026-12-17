@@ -160,7 +160,7 @@ function readNotes() {
   return notes;
 }
 
-function mapFiles(dist, rows) {
+function mapFiles(dist, rows, headings) {
   const notes = readNotes();
   const overridden = new Set(OVERRIDES && existsSync(OVERRIDES) ? walk(OVERRIDES).map((path) => posixPath(relative(OVERRIDES, path))) : []);
   const rowsFor = (key) => {
@@ -176,6 +176,8 @@ function mapFiles(dist, rows) {
       const shipped = readFileSync(join(dist, path), "utf8");
       const override = overridden.has(path);
       const terms = termsIn(override ? shipped : upstream).map((term) => ({ ...term, rows: rowsFor(term.key) }));
+      // Adapter sections an override links to by name, such as "Seats step 2", "the Seats section" or "the Models rows".
+      const sections = override ? headings.filter((name) => new RegExp(`\\b${name} (section|step \\d|rows?)`).test(shipped)) : [];
       const kind = override ? "overridden" : terms.length > 0 ? "mapped" : "untouched";
       const ops = override ? diff(upstream, shipped) : undefined;
       return {
@@ -183,6 +185,7 @@ function mapFiles(dist, rows) {
         skill: path.split("/")[1],
         kind,
         terms,
+        sections,
         text: kind === "mapped" ? upstream : undefined,
         diff: ops,
         hunks: override ? hunks(ops, shipped) : undefined,
@@ -192,6 +195,27 @@ function mapFiles(dist, rows) {
     });
 }
 
+// Decision 16: an adapter row or section that only one override uses belongs in that override. Flag each one.
+function flagSingleUse(files) {
+  const users = new Map();
+  const use = (key, path) => users.set(key, new Set([...(users.get(key) ?? []), path]));
+  for (const file of files) {
+    file.terms.forEach((term) => term.rows.forEach((id) => use(`row:${id}`, file.path)));
+    file.sections.forEach((name) => use(`section:${name}`, file.path));
+  }
+  return files.map((file) => {
+    if (file.kind !== "overridden") return file;
+    const single = (key) => users.get(key).size === 1;
+    return {
+      ...file,
+      flags: {
+        rows: [...new Set(file.terms.flatMap((term) => term.rows))].filter((id) => single(`row:${id}`)),
+        sections: file.sections.filter((name) => single(`section:${name}`)),
+      },
+    };
+  });
+}
+
 function upstreamCommit() {
   const file = join(dirname(PSTACK), "UPSTREAM");
   return existsSync(file) ? (readFileSync(file, "utf8").match(/^commit: (\w+)/m)?.[1] ?? "") : "";
@@ -199,12 +223,14 @@ function upstreamCommit() {
 
 const dist = buildDist();
 try {
-  const rows = adapterRows(readFileSync(ADAPTER, "utf8"));
+  const adapter = readFileSync(ADAPTER, "utf8");
+  const rows = adapterRows(adapter);
+  const headings = [...adapter.matchAll(/^## (.+)$/gm)].map(([, name]) => name.trim());
   const data = {
     upstream: upstreamCommit(),
     terms: TERMS.map(({ key, re }) => ({ key, source: re.source, flags: re.flags })),
     rows,
-    files: mapFiles(dist, rows),
+    files: flagSingleUse(mapFiles(dist, rows, headings)),
   };
   if (args.json) {
     process.stdout.write(`${JSON.stringify(data, null, 2)}\n`);
@@ -212,6 +238,8 @@ try {
     const page = readFileSync(join(HERE, "map-ui.html"), "utf8").replace("/*DATA*/null", () => JSON.stringify(data).replaceAll("</", "<\\/"));
     writeFileSync(OUT, page);
     const count = (kind) => data.files.filter((file) => file.kind === kind).length;
+    const flagged = data.files.filter((file) => file.flags && file.flags.rows.length + file.flags.sections.length > 0).map((file) => file.path);
+    if (flagged.length > 0) console.warn(`Adapter rows or sections only one override uses (decision 16): ${flagged.join(", ")}`);
     const missing = data.files.filter((file) => file.note === null).map((file) => file.path);
     if (NOTES && missing.length > 0) console.warn(`No summary in ${posixPath(relative(ROOT, NOTES))} for: ${missing.join(", ")}`);
     console.log(`${posixPath(relative(process.cwd(), OUT)) || OUT}: ${data.files.length} files, ${count("overridden")} overridden, ${count("mapped")} mapped by ${rows.length} adapter rows`);
