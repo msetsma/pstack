@@ -9,11 +9,11 @@ Read [upstream's README](./upstream/pstack/README.md) for what pstack does and h
 ## Install
 
 ```bash
-npx skills add msetsma/pstack-t3#dist -g -a claude-code codex opencode antigravity --skill '*' -y
+npx skills add msetsma/pstack-t3#dist -g -a claude-code codex opencode antigravity --skill '*' -y --copy
 npx skills update -g
 ```
 
-This installs every skill into each provider's own skill folder from the `dist` branch, which CI rebuilds on every push to `main`. If you installed the earlier Claude Code or Codex plugin from this repository, remove it first, so the same skills don't load twice.
+This installs every skill into each provider's own skill folder from the `dist` branch, which CI rebuilds on every push to `main`. `--copy` writes real folders, not links: T3 gives Antigravity its own settings folder, whose `skills` folder links to `~/.gemini/config/skills`, and Antigravity in T3 skips a skill that is a link inside that linked folder. If you installed the earlier Claude Code or Codex plugin from this repository, remove it first, so the same skills don't load twice.
 
 Skills have no plugin prefix, so you type `/poteto-mode` in every provider. [pstack commands](./docs/commands.md) lists each command and what it does.
 

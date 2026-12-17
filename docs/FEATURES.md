@@ -30,11 +30,11 @@ Done when each row runs in a fresh T3 thread, checked live.
 T3 has no skill install of its own, and this fork never changes T3 or waits on a T3 PR or issue. So pstack installs into each provider's own skill folder with the [`skills` CLI](https://github.com/vercel-labs/skills). What matters is one install command and one update command, not where the files sit.
 
 ```bash
-npx skills add msetsma/pstack-t3#dist -g -a claude-code codex opencode antigravity --skill '*' -y
+npx skills add msetsma/pstack-t3#dist -g -a claude-code codex opencode antigravity --skill '*' -y --copy
 npx skills update -g
 ```
 
-The CLI keeps one copy in `~/.agents/skills`, which Codex and OpenCode read, and symlinks each skill into `~/.claude/skills` and `~/.gemini/config/skills`. Antigravity doesn't read `~/.agents/skills`. Skill names lose the `pstack:` prefix, so `/poteto-mode` works as typed.
+The CLI writes each skill to `~/.agents/skills`, which Codex and OpenCode read, and to `~/.claude/skills` and `~/.gemini/config/skills`. Antigravity in T3 doesn't read `~/.agents/skills`. The install uses `--copy`, because T3 runs Antigravity with its own settings folder whose `skills` folder links to `~/.gemini/config/skills`, and Antigravity skips a skill that is a link inside that linked folder. Checked 2026-12-17: a copied skill listed and a linked one didn't. Skill names lose the `pstack:` prefix, so `/poteto-mode` works as typed.
 
 The `skills` CLI copies only each skill's own folder, so the generator writes a flat `skills/` output to a `dist` branch:
 
