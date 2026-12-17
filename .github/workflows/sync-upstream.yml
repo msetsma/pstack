@@ -32,7 +32,11 @@ jobs:
           node scripts/generate.mjs --check > generate.log 2>&1
           echo "status=$?" >> "$GITHUB_OUTPUT"
           cat generate.log
+      - name: Collect upstream's diff of each overridden file
+        # Before the commit, so the diff against HEAD, which is main, is what this sync changed.
+        run: node scripts/override-diffs.mjs > override-diffs.md
       - name: Open or update the sync PR
+        id: pr
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -47,6 +51,7 @@ jobs:
           git add upstream
           git commit -m "chore: sync upstream pstack to ${sha:0:7}"
           git push -f origin "$branch"
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
           {
             echo "Syncs \`upstream/pstack\` to cursor/plugins@${sha}. Merging it republishes the \`dist\` branch."
             echo
@@ -58,3 +63,19 @@ jobs:
           } > body.md
           gh pr create --head "$branch" --title "chore: sync upstream pstack to ${sha:0:7}" --body-file body.md \
             || gh pr edit "$branch" --body-file body.md
+      - name: Post or update the override diff comment
+        if: steps.pr.outputs.pushed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # One comment, found by its marker line and edited in place, never the PR body, which the step above rewrites.
+        # A sync that changes no overridden file posts nothing, but it updates an earlier comment so it doesn't go stale.
+        run: |
+          marker="<!-- pstack:override-diffs -->"
+          number=$(gh pr view sync/upstream --json number --jq .number)
+          id=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${number}/comments" --paginate \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" | head -n 1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${id}" -F body=@override-diffs.md > /dev/null
+          elif grep -q '^### `overrides/' override-diffs.md; then
+            gh pr comment "$number" --body-file override-diffs.md
+          fi
