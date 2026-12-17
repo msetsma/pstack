@@ -2,7 +2,7 @@
 
 Goal: any T3 Code user can install pstack with one command and get pstack's playbooks and principles running on T3's features, with everything pstack can do in Cursor.
 
-Upstream pstack is built around Cursor and Grok tooling: Automations, cloud agents, Bugbot, Grok Bot and `/loop`. Its playbooks and principles are the part worth keeping. This fork keeps them verbatim and swaps each Cursor-only feature for the T3 feature that does the same job. It targets T3 Code only. For pstack in plain Claude Code, use upstream. The [decisions](DECISIONS.md) set the rules, the [plan](PLAN.md) orders the work, and the [map](research/t3-pstack-map.md) lists each skill's T3 tools.
+Upstream pstack is built around Cursor and Grok tooling: Automations, cloud agents, Bugbot, Grok Bot and `/loop`. Its playbooks and principles are the part worth keeping. This fork keeps them and swaps each Cursor-only feature for the T3 feature that does the same job: through an adapter row where the skill's text can stay upstream's, or through an override that replaces the file ([decisions 4 and 16](DECISIONS.md)). It targets T3 Code only. For pstack in plain Claude Code, use upstream. The [decisions](DECISIONS.md) set the rules, the [plan](PLAN.md) orders the work, and the [map](research/t3-pstack-map.md) lists each skill's T3 tools.
 
 Terms used on every page:
 

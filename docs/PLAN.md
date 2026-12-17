@@ -1,6 +1,6 @@
 # Plan
 
-Goal: [pstack for T3 Code](FEATURES.md), following the [decisions](DECISIONS.md), installed with one `npx skills` command, with every Cursor-only pstack feature running on a T3 feature. Each step ends in a check that passes or fails. A step starts only after every step it depends on passes.
+The goal is in [FEATURES.md](FEATURES.md), and the [decisions](DECISIONS.md) set the rules. Each step ends in a check that passes or fails. A step starts only after every step it depends on passes.
 
 ## Order
 

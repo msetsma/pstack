@@ -1,6 +1,6 @@
 # Decisions
 
-These decisions shape how pstack runs on T3 Code. [FEATURES.md](FEATURES.md) says what users get, [PLAN.md](PLAN.md) orders the work, and the [pstack and T3 map](research/t3-pstack-map.md) maps each skill to T3's tools. Change a decision here first, then update those pages.
+These decisions shape how pstack runs on T3 Code. [FEATURES.md](FEATURES.md) says what users get, [PLAN.md](PLAN.md) orders the work, and the [pstack and T3 map](research/t3-pstack-map.md) maps each skill to T3's tools. Change a decision here first, then update those pages. Write each fact on one page only, and link to it from the others.
 
 Facts about one user's setup, such as which providers they pay for, don't belong here. `/setup-pstack` asks for them and writes them to that user's config.
 
