@@ -30,6 +30,23 @@ Why: upstream wakes the run with Cursor's `/loop` and a watcher subagent. T3 wak
 - Without those tools, keeps working in the turn and says that nothing will wake the run.
 - Adds step 7: unwatch each PR and delete each heartbeat when the run ends.
 
+## skills/poteto-mode/playbooks/autopilot-full.md
+
+Why: upstream runs each owner as a Cursor cloud agent and audits them with an hourly `/loop`. In T3 the whole playbook runs as a T3 workflow, which survives a restart, waits on PRs and people, and pauses on a stuck agent.
+
+- Runs the playbook as the `pstack-autopilot` T3 workflow from `t3-workflows/` with `mode: "full"`, by decision 17. The run is the root: it asks for the go, starts one owner per PR in its own worktree, has a separate verifier check each head, loops blockers back to the owner, and has the owner merge what cleared.
+- Step 1's operator-kept PRs go in as `operatorGated`, and stop at merge-ready.
+- Owners are agents in their own worktrees, not cloud agents. Their decision trail lives in their branch or thread, since the run is the root's store.
+- The engine replaces step 6's hourly audit: time and idle limits, and a pause for each stuck or failed agent.
+- `t3 workflow cancel` is step 7's stop.
+
+## skills/poteto-mode/playbooks/autopilot-stack.md
+
+Why: it runs autopilot-full without merging, so in T3 it starts the same workflow.
+
+- Starts `pstack-autopilot` with `mode: "stack"`. Nothing merges, each PR stops at verified, and an item that depends on one other item branches from it.
+- The no-merge rule reaches every agent through its brief, since there are no loop ticks.
+
 ## skills/poteto-mode/playbooks/babysit.md
 
 Why: upstream waits for a PR with a polling watcher. T3 wakes the thread when a check or review changes.
@@ -46,9 +63,7 @@ Why: upstream waits for a PR with a polling watcher. T3 wakes the thread when a 
 Why: upstream ends at the plan, and a Cursor run that carries it on dies with the chat. In T3 the plan can run as a T3 workflow, which survives a restart and waits for the operator's go and each merge.
 
 - Adds step 6: once step 1 says a plan is needed, run the plan as the `pstack-multi-phase-plan` T3 workflow from `t3-workflows/`, which ships in the harness skill. The user doesn't ask for it (decision 17).
-- Checks that T3 workflows are on. When they are off, it asks the user to turn them on and stops. It never falls back to running the plan in the thread.
-- Installs the workflow file in `~/.t3/workflows/`, and asks before replacing a copy that unfinished runs use.
-- Passes the planner and builder models from `~/.pstack/models.md`, and starts the run with a key from the goal, so a second start returns the same run.
+- Starts it as the adapter's Workflows section says, which needs T3 workflows on and never falls back to the thread. It names the planner and builder roles and the key `plan/<slug>/`, so a second start returns the same run.
 - The workflow plans, asks for the go, builds each PR in its own worktree once the PRs it depends on merge, and never merges.
 
 ## skills/poteto-mode/playbooks/opening-a-pr.md
