@@ -24,12 +24,12 @@ Skills have no plugin prefix, so you type `/poteto-mode` in every provider. [pst
 | `upstream/pstack/` | A verbatim copy of `cursor/plugins/pstack`. Never edit it by hand. |
 | `upstream/UPSTREAM` | The upstream commit that `upstream/pstack/` matches. |
 | `adapters/t3.md` | The T3 adapter. It maps each Cursor name in the skills to T3 Code. |
-| `overrides/` | T3 versions of upstream files, such as `skills/setup-pstack/SKILL.md`. Each replaces the upstream file at the same path in `dist/`. `overrides/pins.json` pins each one to the sha256 of the upstream file it replaced. |
+| `overrides/` | T3 versions of upstream files, such as `skills/setup-pstack/SKILL.md`. Each replaces the upstream file at the same path in `dist/`. `overrides/pins.json` pins each one to the sha256 of the upstream file it replaced. [OVERRIDES.md](./docs/OVERRIDES.md) says what each one changes and why. |
 | `adapters/t3-tools.txt` | T3's tool names. The generator fails when `t3.md` names a T3 tool that is not in it. |
 | `adapters/t3-tools-skipped.txt` | T3 tools that no skill uses, each with the reason. The drift check does not report them as new. |
 | `scripts/sync-upstream.mjs` | Replaces `upstream/pstack/` with upstream at a ref. |
 | `scripts/generate.mjs` | Builds `dist/`, the flat `skills/` folder, and lints it. `dist/` is not committed. |
-| `scripts/map.mjs` | Builds `map.html`, a page that shows how each skill file reaches T3: overridden, mapped by adapter rows, or shipped as written. It links each Cursor name to its adapter row, diffs each override against upstream, and indexes the T3 tools. `map.html` is not committed. |
+| `scripts/map.mjs` | Builds `map.html`, a page that shows how each skill file reaches T3: overridden, mapped by adapter rows, or shipped as written. It links each Cursor name to its adapter row, shows each override's summary and a git-style diff against upstream, and indexes the T3 tools. `map.html` is not committed. |
 | `scripts/cursor-terms.mjs` | The Cursor names a skill can use. The generator's lint and the map share it. |
 | `scripts/t3-tools.mjs` | Reads T3 tool names from the adapter, `adapters/t3-tools.txt` and T3 Code's source. The generator and the drift check share it. |
 | `scripts/check-t3-tools.mjs` | Compares the tools the adapter, `overrides/` and `t3-tools.txt` name with the tools a T3 Code checkout declares. `.github/workflows/t3-tools.yml` runs it weekly and keeps one issue with its report. |

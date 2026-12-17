@@ -27,6 +27,7 @@ const COPY = {
   "overrides/pins.json": JSON.stringify({ "skills/gamma/SKILL.md": sha256(gamma) }),
   "t3.md": ["## Tools", "", "| Cursor | T3 Code |", "| --- | --- |", "| `Task` | Your session's subagent tool. |", "| A `/loop` wake | Call `watch_pull_request`. |", ""].join("\n"),
   "t3-tools.txt": "watch_pull_request\n",
+  "OVERRIDES.md": "# Overrides\n\n## skills/gamma/SKILL.md\n\nWhy: T3 wakes the thread.\n\n- Waits with `watch_pull_request`.\n",
 };
 
 function map(out) {
@@ -36,7 +37,7 @@ function map(out) {
       mkdirSync(dirname(join(dir, path)), { recursive: true });
       writeFileSync(join(dir, path), text);
     }
-    const args = [MAP, "--pstack", join(dir, "pstack"), "--adapter", join(dir, "t3.md"), "--overrides", join(dir, "overrides")];
+    const args = [MAP, "--pstack", join(dir, "pstack"), "--adapter", join(dir, "t3.md"), "--overrides", join(dir, "overrides"), "--notes", join(dir, "OVERRIDES.md")];
     const run = spawnSync(process.execPath, out ? [...args, "--out", join(dir, "map.html")] : [...args, "--json"], { encoding: "utf8" });
     assert.equal(run.status, 0, run.stdout + run.stderr);
     return out ? readFileSync(join(dir, "map.html"), "utf8") : JSON.parse(run.stdout);
@@ -67,6 +68,29 @@ test("an override shows what it removed and added, and the T3 tools it uses", ()
   assert.ok(gammaFile.diff.some(([op, text]) => op === "-" && text.includes("/loop")));
   assert.ok(gammaFile.diff.some(([op, text]) => op === "+" && text.includes("watch_pull_request")));
   assert.deepEqual(gammaFile.tools, ["watch_pull_request"]);
+});
+
+test("an override's diff comes in git-style hunks, each naming what it drops and adds", () => {
+  // One hunk: the adapter line generate.mjs adds under the title sits within 3 lines of the override's change.
+  const [hunk, ...rest] = byPath(map())["skills/gamma/SKILL.md"].hunks;
+  assert.equal(rest.length, 0);
+  assert.deepEqual([hunk.old, hunk.new], [[5, 5], [5, 7]]);
+  assert.equal(hunk.heading, "gamma");
+  assert.deepEqual([hunk.add, hunk.del, hunk.generated], [3, 1, false]);
+  assert.deepEqual(hunk.dropped, ["/loop"]);
+  assert.deepEqual(hunk.tools, ["watch_pull_request"]);
+});
+
+test("an override carries its summary from the notes file", () => {
+  const { note } = byPath(map())["skills/gamma/SKILL.md"];
+  assert.deepEqual(note, { why: "T3 wakes the thread.", changes: ["Waits with `watch_pull_request`."] });
+});
+
+test("docs/OVERRIDES.md has one section for each pinned override", () => {
+  const root = join(dirname(MAP), "..");
+  const pinned = Object.keys(JSON.parse(readFileSync(join(root, "overrides", "pins.json"), "utf8"))).sort();
+  const notes = [...readFileSync(join(root, "docs", "OVERRIDES.md"), "utf8").matchAll(/^## (.+)$/gm)].map(([, path]) => path.trim()).sort();
+  assert.deepEqual(notes, pinned);
 });
 
 test("the page embeds the data so a closing script tag in a skill cannot end it", () => {

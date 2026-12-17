@@ -4,7 +4,7 @@
 // Usage: node scripts/map.mjs                       write map.html at the repository root
 //        node scripts/map.mjs --out <file>          write the page somewhere else
 //        node scripts/map.mjs --json                print the page's data instead
-//        node scripts/map.mjs --pstack <dir> --adapter <file> [--overrides <dir>]   map a test copy
+//        node scripts/map.mjs --pstack <dir> --adapter <file> [--overrides <dir>] [--notes <file>]   map a test copy
 
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -14,10 +14,10 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 import { TERMS } from "./cursor-terms.mjs";
-import { namedTools } from "./t3-tools.mjs";
+import { namedTools as allNamed, readToolList } from "./t3-tools.mjs";
 
 const { values: args } = parseArgs({
-  options: { pstack: { type: "string" }, adapter: { type: "string" }, overrides: { type: "string" }, out: { type: "string" }, json: { type: "boolean" } },
+  options: { pstack: { type: "string" }, adapter: { type: "string" }, overrides: { type: "string" }, notes: { type: "string" }, out: { type: "string" }, json: { type: "boolean" } },
 });
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..");
@@ -25,8 +25,15 @@ const TEST_COPY = args.pstack !== undefined;
 const PSTACK = TEST_COPY ? absolute(args.pstack) : join(ROOT, "upstream", "pstack");
 const ADAPTER = args.adapter ? absolute(args.adapter) : join(ROOT, "adapters", "t3.md");
 const OVERRIDES = args.overrides ? absolute(args.overrides) : TEST_COPY ? undefined : join(ROOT, "overrides");
+// What each override changes and why, one `## <path>` section per override. A test copy has none unless it passes one.
+const NOTES = args.notes ? absolute(args.notes) : TEST_COPY ? undefined : join(ROOT, "docs", "OVERRIDES.md");
 const OUT = args.out ? absolute(args.out) : join(ROOT, "map.html");
 
+// Option ids such as `thought_level` look like tool names, and t3-tools.txt lists them apart, so the map drops them.
+const NOT_TOOLS = new Set(readToolList(join(dirname(ADAPTER), "t3-tools.txt")).notTools);
+const namedTools = (text) => new Set([...allNamed(text)].filter((name) => !NOT_TOOLS.has(name)));
+// The line generate.mjs adds under the title of every skill it wraps. A hunk of only this line is the generator's.
+const ADAPTER_LINE = /^In T3 Code, read \[the T3 adapter\]/;
 const posixPath = (path) => path.split("\\").join("/");
 
 function walk(dir) {
@@ -90,7 +97,71 @@ function diff(before, after) {
   return ops;
 }
 
+// Group the diff into git-style hunks with 3 lines of context. Each hunk names its line ranges, the heading it sits
+// under in the shipped file, the Cursor names it drops and the T3 tools it adds.
+function hunks(ops, shipped, context = 3) {
+  const at = [];
+  let oldNo = 0;
+  let newNo = 0;
+  for (const [op] of ops) {
+    at.push([oldNo, newNo]);
+    if (op !== "+") oldNo++;
+    if (op !== "-") newNo++;
+  }
+  const groups = [];
+  ops.forEach(([op], index) => {
+    if (op === "=") return;
+    const last = groups.at(-1);
+    if (last && index - last[1] - 1 <= 2 * context) last[1] = index;
+    else groups.push([index, index]);
+  });
+  const headings = headingsOf(shipped);
+  return groups.map(([first, last]) => {
+    const from = Math.max(0, first - context);
+    const to = Math.min(ops.length, last + context + 1);
+    const slice = ops.slice(from, to);
+    const text = (sign) => slice.filter(([op]) => op === sign).map(([, line]) => line).join("\n");
+    const [removed, added] = [text("-"), text("+")];
+    const before = namedTools(removed);
+    return {
+      from,
+      to,
+      old: [at[from][0] + 1, slice.filter(([op]) => op !== "+").length],
+      new: [at[from][1] + 1, slice.filter(([op]) => op !== "-").length],
+      heading: headings.findLast((heading) => heading.line <= at[first][1] + 1)?.text ?? "",
+      add: slice.filter(([op]) => op === "+").length,
+      del: slice.filter(([op]) => op === "-").length,
+      dropped: TERMS.filter(({ re }) => re.test(removed) && !re.test(added)).map(({ key }) => key),
+      tools: [...namedTools(added)].filter((name) => !before.has(name)),
+      generated: slice.filter(([op]) => op !== "=").every(([op, line]) => op === "+" && (line === "" || ADAPTER_LINE.test(line))),
+    };
+  });
+}
+
+// Markdown headings with their line numbers, skipping fenced code, where a `#` line is a comment.
+function headingsOf(text) {
+  let fenced = false;
+  return text.split("\n").flatMap((line, index) => {
+    if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
+    return !fenced && /^#{1,6} /.test(line) ? [{ line: index + 1, text: line.replace(/^#+ /, "") }] : [];
+  });
+}
+
+// docs/OVERRIDES.md: a `## <path>` section per override, with a `Why:` line and a bullet per change.
+function readNotes() {
+  const notes = new Map();
+  if (!NOTES || !existsSync(NOTES)) return notes;
+  let note;
+  for (const line of readFileSync(NOTES, "utf8").split("\n")) {
+    if (line.startsWith("## ")) notes.set(line.slice(3).trim(), (note = { why: "", changes: [] }));
+    else if (note && line.startsWith("Why: ")) note.why = line.slice(5).trim();
+    else if (note && line.startsWith("- ")) note.changes.push(line.slice(2).trim());
+  }
+  return notes;
+}
+
 function mapFiles(dist, rows) {
+  const notes = readNotes();
   const overridden = new Set(OVERRIDES && existsSync(OVERRIDES) ? walk(OVERRIDES).map((path) => posixPath(relative(OVERRIDES, path))) : []);
   const rowsFor = (key) => {
     const named = rows.filter((row) => row.cursor.includes(key));
@@ -106,13 +177,16 @@ function mapFiles(dist, rows) {
       const override = overridden.has(path);
       const terms = termsIn(override ? shipped : upstream).map((term) => ({ ...term, rows: rowsFor(term.key) }));
       const kind = override ? "overridden" : terms.length > 0 ? "mapped" : "untouched";
+      const ops = override ? diff(upstream, shipped) : undefined;
       return {
         path,
         skill: path.split("/")[1],
         kind,
         terms,
         text: kind === "mapped" ? upstream : undefined,
-        diff: override ? diff(upstream, shipped) : undefined,
+        diff: ops,
+        hunks: override ? hunks(ops, shipped) : undefined,
+        note: override ? (notes.get(path) ?? null) : undefined,
         tools: override ? [...namedTools(shipped)] : [],
       };
     });
@@ -138,6 +212,8 @@ try {
     const page = readFileSync(join(HERE, "map-ui.html"), "utf8").replace("/*DATA*/null", () => JSON.stringify(data).replaceAll("</", "<\\/"));
     writeFileSync(OUT, page);
     const count = (kind) => data.files.filter((file) => file.kind === kind).length;
+    const missing = data.files.filter((file) => file.note === null).map((file) => file.path);
+    if (NOTES && missing.length > 0) console.warn(`No summary in ${posixPath(relative(ROOT, NOTES))} for: ${missing.join(", ")}`);
     console.log(`${posixPath(relative(process.cwd(), OUT)) || OUT}: ${data.files.length} files, ${count("overridden")} overridden, ${count("mapped")} mapped by ${rows.length} adapter rows`);
   }
 } finally {
