@@ -47,7 +47,7 @@ A scripted check runs in CI or from `node scripts/generate.mjs --check`. A manua
    Check: pickup resumes a known thread, including a delegated child. Cleanup leaves a live thread's worktree in place.
 
 7. **Automation.** Port autonomous run, autopilot and the `benny` pack to T3 workflows and `schedule_task`. Start with the multi-phase plan playbook as the pilot.
-   Check: starting twice with one key makes one run. A server restart mid-run resumes without repeating a side effect. A failed agent step pauses and resumes. With T3 workflows off in Labs, the playbook still runs in the thread.
+   Check: starting twice with one key makes one run. A server restart mid-run resumes without repeating a side effect. A failed agent step pauses and resumes. With T3 workflows off in Labs, a request for a workflow run asks the user to turn them on and starts no run.
 
 8. **Drift checks.** Add the scheduled T3 tool check from [FEATURES.md](FEATURES.md#staying-current-with-upstream-pstack-and-t3).
    Check: removing a real tool name from a test copy of T3's list opens an issue that names the broken row.
