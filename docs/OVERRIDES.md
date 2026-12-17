@@ -34,7 +34,7 @@ Why: upstream waits for a PR with a polling watcher. T3 wakes the thread when a 
 
 ## skills/poteto-mode/playbooks/opening-a-pr.md
 
-Why: upstream says to use "the run's PR tool" but names only Cursor's.
+Why: upstream opens a PR "through the run's PR tool", which in Cursor is its built-in PR tool. The override names T3's PR tool in place.
 
 - Names `pull_request_create` as T3's PR tool, with `base` for a stacked PR and `head` for a branch in another worktree.
 - Links a PR opened any other way with `link_pull_request`.
