@@ -36,7 +36,7 @@ Why: upstream waits for a PR with a polling watcher. T3 wakes the thread when a 
 
 Why: upstream ends at the plan, and a Cursor run that carries it on dies with the chat. In T3 the plan can run as a T3 workflow, which survives a restart and waits for the operator's go and each merge.
 
-- Adds step 6: when the user asks for a workflow or a run that survives a restart, run the plan as the `pstack-multi-phase-plan` T3 workflow from `t3-workflows/`, which ships in the harness skill.
+- Adds step 6: once step 1 says a plan is needed, run the plan as the `pstack-multi-phase-plan` T3 workflow from `t3-workflows/`, which ships in the harness skill. The user doesn't ask for it (decision 17).
 - Checks that T3 workflows are on. When they are off, it asks the user to turn them on and stops. It never falls back to running the plan in the thread.
 - Installs the workflow file in `~/.t3/workflows/`, and asks before replacing a copy that unfinished runs use.
 - Passes the planner and builder models from `~/.pstack/models.md`, and starts the run with a key from the goal, so a second start returns the same run.
