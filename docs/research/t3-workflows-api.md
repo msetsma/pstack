@@ -175,7 +175,7 @@ Not run on this host. On 2026-12-07 `t3 workflow list` returned no runs and `~/.
 
 - **The playbooks use neither kind today.** They fan out with subagents inside the thread, and that work dies with the thread. A T3 workflow version of a playbook would be a `.ts` file in `~/.t3/workflows/`, not a change to a skill.
 - **A thread can start a T3 workflow run, but only through the shell.** pstack in a T3 thread would call `t3 workflow start ...` and then read the run with `t3 workflow show --json`. No MCP tool is offered to the thread for it.
-- **Agent steps start without a pstack skill loaded.** Each `agent` step gets only its `brief` and project. Its brief has to name the skill to run, such as `/poteto-mode`, the same way a subagent kickoff does. The `npx skills` install makes the skill available to every provider.
+- **Agent steps start without a pstack skill loaded.** Each `agent` step gets only its `brief` and project. Its brief has to name the skill to run, such as `/pst3-poteto-mode`, the same way a subagent kickoff does. The `npx skills` install makes the skill available to every provider.
 - **Keys keep restarts safe.** Derive the key from the task, such as `plan/<issue>/`, so a second start returns the running plan instead of a duplicate.
 - **The host has to stay up.** Runs only advance while the server that started them is online.
 

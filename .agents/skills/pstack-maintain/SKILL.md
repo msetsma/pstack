@@ -18,7 +18,7 @@ Run every command from the repository root. Leave the current checkout as you fo
 3. Run `node scripts/maintain.mjs`. If the maintainer has a local T3 Code clone, add `--t3code-remote <path>` to skip the network fetch. With an open sync PR, the script compares against the upstream commit that PR syncs to. Otherwise it compares against upstream's `main`.
 4. Read the whole output. Its header names the cache folders that hold upstream's new copy and T3 Code's history. Read files there when a fact needs more context.
 
-The script reuses `scripts/sync-upstream.mjs` and `scripts/check-t3-tools.mjs`. Don't repeat their checks. `node scripts/generate.mjs --check` already fails on a Cursor term with no adapter row, a broken link, a skill name clash and a stale pin. The weekly drift issue already lists tools T3 added or removed. Your job is the judgment those checks can't make.
+The script reuses `scripts/sync-upstream.mjs` and `scripts/check-t3-tools.mjs`. Don't repeat their checks. `node scripts/generate.mjs --check` already fails on a Cursor term with no adapter row, a broken link and a stale pin. The weekly drift issue already lists tools T3 added or removed. Your job is the judgment those checks can't make.
 
 ## 2. Sort each fact into a finding
 

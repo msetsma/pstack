@@ -4,7 +4,7 @@ Written 2026-12-08. Goal: map each pstack step that T3 Code can do better, decid
 
 ## How pstack reaches T3
 
-pstack skills use Cursor names, and one adapter maps them: `adapters/t3.md`, shipped in the `pstack-harness` skill that [PLAN.md](../PLAN.md) step 1 builds. Every skill reads it, in every provider ([decision 8](../DECISIONS.md)). This repository has no other adapter and no support outside T3 ([decision 13](../DECISIONS.md)).
+pstack skills use Cursor names, and one adapter maps them: `adapters/t3.md`, shipped in the `pst3-pstack-harness` skill that [PLAN.md](../PLAN.md) step 1 builds. Every skill reads it, in every provider ([decision 8](../DECISIONS.md)). This repository has no other adapter and no support outside T3 ([decision 13](../DECISIONS.md)).
 
 `t3.md` holds three kinds of rows:
 

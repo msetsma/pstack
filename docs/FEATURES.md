@@ -34,13 +34,13 @@ npx skills add msetsma/pstack-t3#dist -g -a claude-code codex opencode antigravi
 npx skills update -g
 ```
 
-The CLI writes each skill to `~/.agents/skills`, which Codex and OpenCode read, and to `~/.claude/skills` and `~/.gemini/config/skills`. Antigravity in T3 doesn't read `~/.agents/skills`. The install uses `--copy`, because T3 runs Antigravity with its own settings folder whose `skills` folder links to `~/.gemini/config/skills`, and Antigravity skips a skill that is a link inside that linked folder. Checked 2026-12-17: a copied skill listed and a linked one didn't. Skill names lose the `pstack:` prefix, so `/poteto-mode` works as typed.
+The CLI writes each skill to `~/.agents/skills`, which Codex and OpenCode read, and to `~/.claude/skills` and `~/.gemini/config/skills`. Antigravity in T3 doesn't read `~/.agents/skills`. The install uses `--copy`, because T3 runs Antigravity with its own settings folder whose `skills` folder links to `~/.gemini/config/skills`, and Antigravity skips a skill that is a link inside that linked folder. Checked 2026-12-17: a copied skill listed and a linked one didn't. Skill names start with `pst3-`, as [One prefix in every provider](#one-prefix-in-every-provider) explains.
 
 The `skills` CLI copies only each skill's own folder, so the generator writes a flat `skills/` output to a `dist` branch:
 
-- The adapter, the guide, the README, the agent files and the guide images move into a `pstack-harness` skill folder, and every link out of a skill points there.
+- The adapter, the guide, the README, the agent files and the guide images move into a `pst3-pstack-harness` skill folder, and every link out of a skill points there.
 - The install shares one copy of each skill across providers, so every skill's adapter line points at one file, `adapters/t3.md`. It covers every provider, because T3 gives each provider the same tools. Antigravity reaches most of them through `tool_search` and `tool_call`. Its base rows name no provider's tools. They say to use the session's own subagent, question, plan and file tools.
-- A check fails the build on a broken relative link and on a skill name likely to clash with other installed skills, since the prefix is gone.
+- A check fails the build on a broken relative link.
 
 What doesn't ship this way: the `poteto-agent` and `comment-sicko` subagents. A playbook spawns them as a child with a brief whose first line says to read `worker.md`.
 
@@ -50,7 +50,7 @@ Done when one `npx skills add` gives a fresh T3 thread on Claude, on Codex and o
 
 ## Setup asks about each user's providers
 
-`/setup-pstack` in T3 reads `orchestrator_capabilities` and asks:
+`/pst3-setup-pstack` in T3 reads `orchestrator_capabilities` and asks:
 
 - which providers and model routes to use, and which to avoid
 - the model for each role, and the panel seats
@@ -85,9 +85,9 @@ Two things change under the fork.
 
 Done when a deliberate break of each kind shows up in a PR or an issue.
 
-## Short names in every harness
+## One prefix in every provider
 
-These come with the install in [PLAN.md](PLAN.md) step 1. The `skills` CLI drops the `pstack:` prefix, so you type `/poteto-mode`, not `/pstack:poteto-mode`. The `/ps:` aliases planned earlier are dropped.
+Every skill ships as `pst3-<name>`, such as `/pst3-ketchup`, so a command says which pack it comes from and typing `/pst3-` lists them all. [Decision 18](DECISIONS.md) says why it is a hyphen and not a `pst3:` root. The generator adds the prefix to folder names, frontmatter names, links, `/name` commands, bold skill names and `<skills>/` paths. `upstream/`, `overrides/` and `adapters/t3.md` keep upstream's names, so write `/poteto-mode` there. A bare name such as `how` stays in shipped text, and the adapter says which skill it means.
 
 ## Bundle deslop
 

@@ -4,6 +4,7 @@
 // The dist output may differ from upstream's own harness output (docs/DECISIONS.md, decision 10).
 // Usage: node scripts/generate.mjs           build and lint dist/, then write it
 //        node scripts/generate.mjs --check   build and lint dist/, write nothing
+//        node scripts/generate.mjs --prefix <text>   ship skills under another name prefix, such as "" for none
 //        node scripts/generate.mjs --pstack <dir> --adapter <file> [--overrides <dir>]   lint the dist output of a test copy, write nothing
 
 import { createHash } from "node:crypto";
@@ -16,7 +17,7 @@ import { TERMS } from "./cursor-terms.mjs";
 import { exists, namedTools, readToolList } from "./t3-tools.mjs";
 
 const { values: args } = parseArgs({
-  options: { check: { type: "boolean" }, pstack: { type: "string" }, adapter: { type: "string" }, overrides: { type: "string" }, out: { type: "string" } },
+  options: { check: { type: "boolean" }, pstack: { type: "string" }, adapter: { type: "string" }, overrides: { type: "string" }, out: { type: "string" }, prefix: { type: "string", default: "pst3-" } },
 });
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 // A test copy (--pstack) writes nothing, unless --out names a folder for its dist.
@@ -43,17 +44,9 @@ const LINK = /\]\(([^)\s]+)\)/g;
 
 const ROUTE_KEY = "Run another pstack skill";
 const SKILL_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-// The flat install drops the `pstack:` prefix, so a skill named like a built-in command or bundled skill of a
-// provider pstack is verified on would clash with it (docs/DECISIONS.md, decision 5).
-const RESERVED_NAMES = new Set([
-  // Claude Code
-  "add-dir", "agents", "bug", "clear", "code-review", "compact", "config", "context", "cost", "doctor", "exit", "export",
-  "help", "hooks", "ide", "init", "login", "logout", "loop", "mcp", "memory", "model", "permissions", "plugin",
-  "pr-comments", "release-notes", "resume", "review", "rewind", "run", "schedule", "security-review", "simplify",
-  "skills", "status", "statusline", "todos", "usage", "vim",
-  // Codex
-  "approvals", "diff", "feedback", "mention", "new", "quit", "undo",
-]);
+// Every skill ships as `<prefix><name>` (docs/DECISIONS.md, decision 18). Upstream, the adapter and the overrides keep
+// upstream's names, and the generator adds the prefix to its output.
+const PREFIX = args.prefix;
 
 function walk(dir) {
   return readdirSync(dir).flatMap((name) => {
@@ -68,6 +61,20 @@ function file(path) {
 }
 
 const skills = readdirSync(SKILLS).filter((name) => existsSync(join(SKILLS, name, "SKILL.md")));
+
+function shippedName(skill) {
+  return `${PREFIX}${skill}`;
+}
+
+// Add the prefix wherever shipped text names a skill to type or open: `/how`, **how** and `<skills>/how/`. A bare
+// `how` stays, because it can be an ordinary word. The adapter says how to read one.
+function prefixNames(text) {
+  const names = [...skills, HARNESS_SKILL].join("|");
+  return text
+    .replace(new RegExp(`(?<![\\w.>:/-])/(${names})(?![\\w/-]|\\.\\w)`, "g"), (_, name) => `/${shippedName(name)}`)
+    .replace(new RegExp(`\\*\\*(${names})\\*\\*`, "g"), (_, name) => `**${shippedName(name)}**`)
+    .replace(new RegExp(`((?<!pstack/)\\bskills/|<skills>/|\`\\.\\./)(${names})(?=[/"\`])`, "g"), (_, before, name) => `${before}${shippedName(name)}`);
+}
 
 function classify(skill) {
   const dir = join(SKILLS, skill);
@@ -97,7 +104,7 @@ function lint(classes) {
     const frontmatter = readFileSync(join(SKILLS, skill, "SKILL.md"), "utf8").match(/^---\n([\s\S]*?)\n---/)?.[1] ?? "";
     const name = frontmatter.match(/^name:(.*)$/m)?.[1].trim().replace(/^(["'])(.*)\1$/, "$2");
     if (name !== skill) problems.push(`skills/${skill}/SKILL.md has name ${JSON.stringify(name ?? "")}, not its folder name ${skill}`);
-    if (!SKILL_NAME.test(skill) || skill.length > 64) problems.push(`skills/${skill} is not lowercase words joined by hyphens, at most 64 characters`);
+    if (!SKILL_NAME.test(skill) || shippedName(skill).length > 64) problems.push(`skills/${shippedName(skill)} is not lowercase words joined by hyphens, at most 64 characters`);
   }
   const adapter = readFileSync(T3_ADAPTER, "utf8");
   for (const [key, using] of users) {
@@ -108,9 +115,6 @@ function lint(classes) {
     problems.push(...unknownTools(entry.bytes.toString("utf8")).map((problem) => problem.replace("T3 adapter", `overrides/${path}`)));
   }
   problems.push(...overrides.problems);
-  for (const skill of skills) {
-    if (RESERVED_NAMES.has(skill)) problems.push(`skills/${skill} clashes with a provider's built-in /${skill} once the pstack: prefix is gone`);
-  }
   if (skills.includes(HARNESS_SKILL)) problems.push(`skills/${HARNESS_SKILL} clashes with the generated skill that holds the adapter and guide`);
   return problems;
 }
@@ -156,9 +160,11 @@ function has(files, path) {
   return files.has(path) || [...files.keys()].some((key) => key.startsWith(`${path}/`));
 }
 
-// Where a pstack file lands in the flat install: skills keep their folder, and the rest moves into the harness skill.
+// Where a pstack file lands in the flat install: each skill's folder gets the prefix, and the rest moves into the
+// harness skill.
 function flat(path) {
-  return path === "skills" || path.startsWith("skills/") ? path : `skills/${HARNESS_SKILL}/${path}`;
+  if (path === "skills") return path;
+  return path.startsWith("skills/") ? `skills/${shippedName(path.slice("skills/".length))}` : `skills/${shippedName(HARNESS_SKILL)}/${path}`;
 }
 
 function harnessSkill() {
@@ -219,7 +225,10 @@ function renderDist(classes) {
         problems.push(`dist/${flat(path)} links to ${href}, which does not exist`);
         return link;
       });
-      entry.bytes = Buffer.from(text);
+      const named = /^skills\/[^/]+\/SKILL\.md$/.test(path) ? text.replace(/^name:.*$/m, `name: ${shippedName(path.split("/")[1])}`) : text;
+      entry.bytes = Buffer.from(prefixNames(named));
+    } else if (path.startsWith(`${T3_WORKFLOWS_PATH}/`)) {
+      entry.bytes = Buffer.from(prefixNames(entry.bytes.toString("utf8")));
     }
     out.set(flat(path), entry);
   }

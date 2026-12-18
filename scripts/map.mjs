@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Build map.html: a page that shows how each pstack skill file reaches T3. It reads the same inputs as
-// scripts/generate.mjs and builds dist/ with it, so the page always matches what ships.
+// scripts/generate.mjs and builds dist/ with it, so the page matches what ships, except that it leaves out the
+// `pst3-` name prefix. Otherwise every mention of a skill would show as a change.
 // Usage: node scripts/map.mjs                       write map.html at the repository root
 //        node scripts/map.mjs --out <file>          write the page somewhere else
 //        node scripts/map.mjs --json                print the page's data instead
@@ -47,7 +48,7 @@ function walk(dir) {
 function buildDist() {
   const out = mkdtempSync(join(tmpdir(), "pstack-map-"));
   const pass = TEST_COPY ? ["--pstack", PSTACK, "--adapter", ADAPTER, ...(OVERRIDES ? ["--overrides", OVERRIDES] : [])] : [];
-  const run = spawnSync(process.execPath, [join(HERE, "generate.mjs"), ...pass, "--out", out], { encoding: "utf8" });
+  const run = spawnSync(process.execPath, [join(HERE, "generate.mjs"), ...pass, "--prefix", "", "--out", out], { encoding: "utf8" });
   if (run.status !== 0) {
     rmSync(out, { recursive: true, force: true });
     throw new Error(`generate.mjs failed, so there is no dist to map:\n${run.stdout}${run.stderr}`);
