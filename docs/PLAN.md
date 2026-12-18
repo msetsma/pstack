@@ -9,6 +9,8 @@ The goal is in [FEATURES.md](FEATURES.md), and the [decisions](DECISIONS.md) set
                           ├─ 4
                           ├─ 6
                           └─ 8 ── 9
+
+10 runs last, after 0 to 9
 ```
 
 Steps on different branches after step 2 don't depend on each other and can run in parallel. Step 5 needs the models file from step 3. Step 7 needs the delegation rules from step 5. Step 9 needs the T3 tool reader from step 8.
@@ -48,6 +50,7 @@ A scripted check runs in CI or from `node scripts/generate.mjs --check`. A manua
 
 7. **Automation.** Port autonomous run, autopilot and the `benny` pack to T3 workflows and `schedule_task`. Start with the multi-phase plan playbook as the pilot.
    Check: starting twice with one key makes one run. A server restart mid-run resumes without repeating a side effect. A failed agent step pauses and resumes. With T3 workflows off in Labs, the playbook asks the user to turn them on and starts no run.
+   The benny workflow is merged, but its end-to-end check moves to [Later](#later). The rest of this step's open checks run in step 10.
 
 8. **Drift checks.** Add the scheduled T3 tool check from [FEATURES.md](FEATURES.md#staying-current-with-upstream-pstack-and-t3).
    Check: removing a real tool name from a test copy of T3's list opens an issue that names the broken row.
@@ -67,10 +70,21 @@ A scripted check runs in CI or from `node scripts/generate.mjs --check`. A manua
    `sync-upstream.yml` also posts, with no agent and no secret, one comment on the sync PR with upstream's diff of each overridden file that changed, under the override's path. It finds its earlier comment by a marker line and edits it.
    Check: a Claude thread and a Codex thread opened in this repository each list `pstack-maintain` and run it. On a test copy, one planted change of each kind appears in the report with its file and the row, override or pin to change. A planted upstream change to an overridden file gets a draft PR whose override takes the change and whose pin matches, and `generate.mjs --check` passes on it. The run leaves the current checkout's `git status` clean. The generated `dist/` has no `pstack-maintain` folder. A sync run that changes an overridden file gets one diff comment, updated in place on the next run.
 
+10. **Live test pass.** Run every live check that steps 0 to 9 left open, in one pass. Until then, an open live check doesn't block other work. Benny's end-to-end check is not part of this pass. It is in [Later](#later).
+   - Step 3: the one-provider and rerun checks, and an interrogate or arena run that picks its own seats from `~/.pstack/models.md`.
+   - Step 5: the ultracode check with the parent's ultracode on. Only the off case has run.
+   - Step 7: the restart, failed agent step and Labs-off checks, and one autopilot run end to end on a test repository with stacked PRs.
+   - Step 7: a workflow started in a folder T3 doesn't know registers the project first.
+   - Step 9: a sync run with a real upstream change to an overridden file. If upstream has none yet, this check stays open and the rest of the pass can finish.
+   - [Open checks](#open-checks): each row whose result is "Not run".
+
+   Check: each item above has a date, pass or fail, and a link in this step's PR. Each failure has a fix or a named fallback.
+
 ## Later
 
 - Bot UI without Grok Bot, after step 7.
 - Bundle deslop, an idea in [FEATURES.md](FEATURES.md#bundle-deslop).
+- Benny's end-to-end check, deferred from step 7. It needs a control skill and a feature map. Run `setup-benny`, then a triage run on a test tracker issue.
 
 ## Open checks
 
