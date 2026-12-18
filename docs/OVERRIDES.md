@@ -145,7 +145,7 @@ Why: upstream writes a Cursor rule from the slugs Cursor's `Task` tool accepts. 
 
 - Detects providers, models and effort options with `orchestrator_capabilities`, and keeps providers that can run a child task.
 - Writes `~/.pstack/models.md` with `<provider>/<model> <effort>` values, not `~/.cursor/rules/pstack-models.mdc`.
-- Converts a models rule from an earlier Cursor, Claude or Codex install. This replaces upstream's migrations of old slugs.
+- Converts a models rule from an earlier Cursor, Claude or Codex install. When more than one exists, it asks which to start from. This replaces upstream's migrations of old slugs.
 - Asks which providers to use and avoid, the budget, and how children get deep mode (`ultracode`).
 - Sets defaults by model family and maps each family to a provider in use. Says what a panel does when a family has none.
 - Offers the verification skills by reading their `SKILL.md`, not by slash command.
