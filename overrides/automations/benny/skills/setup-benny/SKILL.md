@@ -16,7 +16,7 @@ Never put a secret value in a pack file, a workflow file or committed configurat
 
 1. Ask which repository Benny watches. It must be a T3 project, and its tracker must be one T3 can read, such as GitHub issues.
 2. Check that T3 workflows are on, as step 1 of the T3 adapter's "Start a playbook's T3 workflow" says. If they are off, ask the user to turn them on and stop.
-3. Check that pstack is installed for every provider the run's agents may use: `npx skills list -g` lists `poteto-mode` and `pstack-harness`. Benny's agents read `why`, `tdd`, `unslop` and the principle skills from there. Nothing goes in the repository for this.
+3. Check that pstack is installed for every provider the run's agents may use: `npx skills list -g` lists `pst3-poteto-mode` and `pst3-pstack-harness`. Benny's agents read `why`, `tdd`, `unslop` and the principle skills from there. Nothing goes in the repository for this.
 
 ## 2. Adapt the configuration
 

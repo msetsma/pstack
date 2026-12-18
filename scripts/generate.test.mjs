@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -65,13 +65,40 @@ test("fails on a Cursor term with no adapter row", () => {
 test("fails on a broken relative link", () => {
   const { status, stdout } = generate({ "pstack/skills/beta/SKILL.md": skill("beta", "See [gone](../../docs/guide/gone.md).") });
   assert.equal(status, 1);
-  assert.match(stdout, /FAIL dist\/skills\/beta\/SKILL\.md links to \.\.\/\.\.\/docs\/guide\/gone\.md, which does not exist/);
+  assert.match(stdout, /FAIL dist\/skills\/pst3-beta\/SKILL\.md links to \.\.\/\.\.\/docs\/guide\/gone\.md, which does not exist/);
 });
 
-test("fails on a skill named like a provider's built-in command", () => {
-  const { status, stdout } = generate({ "pstack/skills/review/SKILL.md": skill("review", "Review the diff.") });
+const shipped = (body) => {
+  const { status, stdout, seen } = generate(
+    { "pstack/skills/beta/SKILL.md": skill("beta", body) },
+    { inspect: (dist) => readFileSync(join(dist, "skills/pst3-beta/SKILL.md"), "utf8") },
+  );
+  assert.equal(status, 0, stdout);
+  return seen;
+};
+
+test("ships each skill under the pst3- prefix, in its folder and its frontmatter name", () => {
+  assert.match(shipped("Text."), /^---\nname: pst3-beta\n/);
+});
+
+test("prefixes the commands, skill references, paths and links in shipped text", () => {
+  const text = shipped("Run `/alpha`, then /alpha. Use the **alpha** skill at `<skills>/alpha/SKILL.md` or [alpha](../alpha/SKILL.md). Its files are in `<skills>/pstack-harness/`.");
+  assert.ok(
+    text.includes("Run `/pst3-alpha`, then /pst3-alpha. Use the **pst3-alpha** skill at `<skills>/pst3-alpha/SKILL.md` or [alpha](../pst3-alpha/SKILL.md). Its files are in `<skills>/pst3-pstack-harness/`."),
+    text,
+  );
+});
+
+test("leaves words, file paths and other commands that only look like a skill name", () => {
+  const body = "Avoid the word `alpha`. See `src/alpha`, `/alpha/x`, `/alpha.ts`, `/alpha-two` and `/pstack:alpha`.";
+  assert.ok(shipped(body).includes(body));
+});
+
+test("fails on a skill name that is too long once prefixed", () => {
+  const name = "a".repeat(60);
+  const { status, stdout } = generate({ [`pstack/skills/${name}/SKILL.md`]: skill(name, "Text.") });
   assert.equal(status, 1);
-  assert.match(stdout, /FAIL skills\/review clashes with a provider's built-in \/review/);
+  assert.match(stdout, /at most 64 characters/);
 });
 
 test("fails on a skill named like the generated harness skill", () => {
@@ -157,7 +184,7 @@ test("an override of an executable upstream script stays executable", { skip: pr
       [`overrides/${script}`]: "#!/bin/sh\necho t3\n",
       "overrides/pins.json": JSON.stringify({ [script]: sha256("#!/bin/sh\necho upstream\n") }),
     },
-    { overrides: true, executable: [`pstack/${script}`], inspect: (dist) => statSync(join(dist, script)).mode & 0o111 },
+    { overrides: true, executable: [`pstack/${script}`], inspect: (dist) => statSync(join(dist, "skills/pst3-beta/run.sh")).mode & 0o111 },
   );
   assert.equal(status, 0, stdout);
   assert.notEqual(seen, 0);
